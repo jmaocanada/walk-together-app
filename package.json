@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "emulators": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/emulators.ps1"
+  },
+  "devDependencies": {
+    "firebase-tools": "15.39.0"
+  }
+}
