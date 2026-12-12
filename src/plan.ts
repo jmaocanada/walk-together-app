@@ -16,7 +16,7 @@ type Plan = {
 };
 
 export const season: { title: Localized; plans: Plan[] } = {
-  title: { en: '2027 Ephesians season', 'zh-CN': '2027 年以弗所书背经计划' },
+  title: { en: '2027 Ephesians season', 'zh-CN': '2027 年以弗所书祷伴计划' },
   plans: [
     {
       id: 'ephesians-2027-1',

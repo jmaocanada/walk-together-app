@@ -2,7 +2,7 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // No application access until the data model and access rules are defined.
+    // Account and invitation data are accessed through authenticated callables.
     match /{document=**} {
       allow read, write: if false;
     }

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import logo from '../docs/Open Bible, Walking Together.png';
 import { activities, messages, type Activity } from './messages';
 import { season, type Locale } from './plan';
+import { Accounts } from './Accounts';
 import './style.css';
 
 const localeKey = 'walk-together:locale';
@@ -29,9 +30,9 @@ function dateRange(locale: Locale, dates: [string, string], options: Intl.DateTi
   return format.formatRange(new Date(dates[0]), new Date(dates[1]));
 }
 
-function CheckIn({ assignmentId, locale }: { assignmentId: string; locale: Locale }) {
+function CheckIn({ assignmentId, locale, uid }: { assignmentId: string; locale: Locale; uid: string }) {
   const t = messages[locale];
-  const key = `walk-together:check-in:${assignmentId}`;
+  const key = `walk-together:check-in:${uid}:${assignmentId}`;
   const [done, setDone] = useState(() => {
     const stored = read(key)?.split(',') ?? [];
     return activities.filter((activity) => stored.includes(activity));
@@ -69,10 +70,16 @@ function App() {
     if (stored === 'en' || stored === 'zh-CN') return stored;
     return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
   });
-  const [planId, setPlanId] = useState(() => read('walk-together:plan'));
-  const plan = season.plans.find((item) => item.id === planId) ?? season.plans[0];
-  const assignment = plan.assignments[0];
   const t = messages[locale];
+
+  function chooseLocale(language: Locale) {
+    setLocale(language);
+    save(localeKey, language);
+  }
+
+  const loadPreferred = useCallback((language: Locale) => {
+    if (!read(localeKey)) setLocale(language);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -86,15 +93,28 @@ function App() {
           <div className="brand"><img src={logo} width="48" height="48" alt="" /><span>{t.app}</span></div>
           <div className="languages" role="group" aria-label={t.language}>
             {(['en', 'zh-CN'] as const).map((language) => (
-              <button key={language} type="button" lang={language} aria-pressed={locale === language} onClick={() => {
-                setLocale(language);
-                save(localeKey, language);
-              }}>{language === 'en' ? 'English' : '简体中文'}</button>
+              <button key={language} type="button" lang={language} aria-pressed={locale === language} onClick={() => chooseLocale(language)}>{language === 'en' ? 'English' : '简体中文'}</button>
             ))}
           </div>
         </div>
       </header>
       <main>
+        <Accounts locale={locale} onLocale={chooseLocale} onPreferred={loadPreferred}>
+          {(uid) => <Participant key={uid} uid={uid} locale={locale} />}
+        </Accounts>
+      </main>
+    </>
+  );
+}
+
+function Participant({ uid, locale }: { uid: string; locale: Locale }) {
+  const planKey = `walk-together:plan:${uid}`;
+  const [planId, setPlanId] = useState(() => read(planKey));
+  const plan = season.plans.find((item) => item.id === planId) ?? season.plans[0];
+  const assignment = plan.assignments[0];
+  const t = messages[locale];
+  return (
+    <>
         <h1>{season.title[locale]}</h1>
         <fieldset className="plans">
           <legend>{t.plans}</legend>
@@ -103,7 +123,7 @@ function App() {
               <label className="plan" key={item.id}>
                 <input type="radio" name="plan" checked={plan.id === item.id} onChange={() => {
                   setPlanId(item.id);
-                  save('walk-together:plan', item.id);
+                  save(planKey, item.id);
                 }} />
                 <span><small>{dateRange(locale, item.dates, { month: 'short' })}</small><strong>{item.theme[locale]}</strong></span>
               </label>
@@ -123,9 +143,8 @@ function App() {
               <p>{plan.pairing === 'paired' ? t.call : t.waiting}</p>
             </section>
           </div>
-          <CheckIn key={assignment.id} assignmentId={assignment.id} locale={locale} />
+          <CheckIn key={assignment.id} assignmentId={assignment.id} locale={locale} uid={uid} />
         </div>
-      </main>
     </>
   );
 }

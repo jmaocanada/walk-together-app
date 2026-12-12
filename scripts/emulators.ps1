@@ -13,5 +13,5 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
 }
 
 $env:FIREBASE_EMULATORS_PATH = Join-Path (Get-Location).Path '.firebase/emulators'
-& .\node_modules\.bin\firebase.cmd emulators:start --only auth,firestore --project demo-walk-together
+& .\node_modules\.bin\firebase.cmd emulators:start --only auth,firestore,functions --project demo-walk-together
 exit $LASTEXITCODE
