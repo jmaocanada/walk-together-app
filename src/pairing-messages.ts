@@ -17,6 +17,7 @@ export const pairingMessages = {
     noEnrollment: 'No participants have joined this plan.', noProgram: 'Publish a schedule before managing prayer partners.',
     invalidGroup: 'Choose two different participants from the same pairing group.', pairingChanged: 'A pairing changed while you were reviewing. Refresh the roster and try again.',
     assigned: 'Pairing updated.', archivedRoster: 'Archived plans retain their final pairing records.',
+    unnamed: 'Name not set',
   },
   'zh-CN': {
     join: '加入此计划', joinHelp: '加入后即可打卡，并等待系统分配祷伴。', joined: '已加入',
@@ -36,5 +37,6 @@ export const pairingMessages = {
     noEnrollment: '尚无参与者加入此计划。', noProgram: '请先发布安排，再管理祷伴。',
     invalidGroup: '请选择同一配对类别中的两位不同参与者。', pairingChanged: '核对时配对已变更，请刷新名单后重试。',
     assigned: '已更新配对。', archivedRoster: '已归档的计划保留最后的配对记录。',
+    unnamed: '尚未填写姓名',
   },
 };

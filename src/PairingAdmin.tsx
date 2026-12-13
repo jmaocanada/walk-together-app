@@ -4,7 +4,7 @@ import { pairingMessages } from './pairing-messages';
 import { accountMessages } from './account-messages';
 import { programMessages } from './program-messages';
 import type { Locale } from './plan';
-import type { Program } from './programs';
+import { preferredSeason, type Program } from './programs';
 
 export function PairingAdmin({ locale }: { locale: Locale }) {
   const t = pairingMessages[locale];
@@ -20,7 +20,7 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'assigned' | 'pairingChanged' | 'unavailable'>();
-  const program = programs?.find((item) => item.id === programId) ?? programs?.[0];
+  const program = preferredSeason(programs, programId);
   const plan = program?.plans.find((item) => item.id === planId) ?? program?.plans[0];
   const activeProgram = program?.id;
   const activePlan = plan?.id;
@@ -52,8 +52,19 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
   const a = roster?.find((item) => item.id === first);
   const b = roster?.find((item) => item.id === second);
   const valid = a && b && a.id !== b.id && a.group === b.group;
-  const displaced = [a?.partnerCode, b?.partnerCode].filter((code) => code && code !== a?.code && code !== b?.code);
-  const options = (items: RosterEntry[]) => items.map((item) => <option key={item.id} value={item.id}>{item.code} · {groups[item.group]}</option>);
+  const byId = new Map(roster?.map((item) => [item.id, item]));
+  const duplicateNames = new Map<string, number>();
+  for (const item of roster ?? []) {
+    if (item.displayName) duplicateNames.set(item.displayName, (duplicateNames.get(item.displayName) ?? 0) + 1);
+  }
+  function name(item: RosterEntry | undefined) {
+    if (!item) return t.unnamed;
+    if (!item.displayName) return `${t.unnamed} (${item.code})`;
+    return (duplicateNames.get(item.displayName) ?? 0) > 1 ? `${item.displayName} (${item.code})` : item.displayName;
+  }
+  const sortedRoster = [...(roster ?? [])].sort((left, right) => name(left).localeCompare(name(right), locale));
+  const displaced = [a?.partnerId, b?.partnerId].filter((id): id is string => Boolean(id && id !== a?.id && id !== b?.id));
+  const options = (items: RosterEntry[]) => items.map((item) => <option key={item.id} value={item.id}>{name(item)} · {groups[item.group]}</option>);
 
   return <section className="card account-panel pairing-admin">
     <h2>{t.workspace}</h2>
@@ -70,23 +81,23 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
         </select></label>
       </div>
       {roster?.length === 0 && <p>{t.noEnrollment}</p>}
-      {roster && roster.length > 0 && <ul>{roster.map((item) => <li key={item.id}>
-        <code>{item.code}</code> · {groups[item.group]} · {item.partnerCode ? `${t.pairedWith} ${item.partnerCode}` : t.pending}
+      {sortedRoster.length > 0 && <ul>{sortedRoster.map((item) => <li key={item.id}>
+        <strong>{name(item)}</strong> · {groups[item.group]} · {item.partnerId ? `${t.pairedWith} ${name(byId.get(item.partnerId))}` : t.pending}
       </li>)}</ul>}
       {program.status === 'archived' && <p>{t.archivedRoster}</p>}
       {program.status === 'published' && roster && roster.length >= 2 && <>
         <p>{t.choosePair}</p>
         <div className="program-fields">
           <label>{t.first}<select aria-label={t.first} disabled={busy || review} value={first} onChange={(event) => { setFirst(event.target.value); setSecond(''); }}>
-            <option value="">{t.choose}</option>{options(roster)}
+            <option value="">{t.choose}</option>{options(sortedRoster)}
           </select></label>
           <label>{t.second}<select aria-label={t.second} disabled={!a || busy || review} value={second} onChange={(event) => setSecond(event.target.value)}>
-            <option value="">{t.choose}</option>{options(roster.filter((item) => item.id !== first && item.group === a?.group))}
+            <option value="">{t.choose}</option>{options(sortedRoster.filter((item) => item.id !== first && item.group === a?.group))}
           </select></label>
         </div>
         <div className="account-links">
           {review && valid ? <>
-            <p>{a.code} ↔ {b.code}. {displaced.length ? `${t.pendingAfter} ${displaced.join(', ')}` : t.noDisplacement}</p>
+            <p>{name(a)} ↔ {name(b)}. {displaced.length ? `${t.pendingAfter} ${displaced.map((id) => name(byId.get(id))).join(', ')}` : t.noDisplacement}</p>
             <button type="button" disabled={busy} onClick={async () => {
               setBusy(true);
               setStatus(undefined);

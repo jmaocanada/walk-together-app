@@ -6,6 +6,8 @@ const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { projectId, organizationId, inviteRoles, inviteId, createInvite } = require('./invitations.cjs');
 const programEndpoints = require('./programs.cjs');
 const participationEndpoints = require('./participation.cjs');
+const reportEndpoints = require('./reports.cjs');
+const scriptureEndpoints = require('./scripture-text.cjs');
 
 initializeApp({ projectId });
 const db = getFirestore();
@@ -215,3 +217,5 @@ exports.revokeInvite = onCall(async (request) => {
 
 Object.assign(exports, programEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));
 Object.assign(exports, participationEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));
+Object.assign(exports, reportEndpoints(db, organization, requireAdmin));
+Object.assign(exports, scriptureEndpoints(organization, verifiedUser, memberRef));

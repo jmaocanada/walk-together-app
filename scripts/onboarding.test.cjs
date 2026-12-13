@@ -79,6 +79,7 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
     assert.equal((await call('issueInvite', { type: 'admin' }, participant.token)).error?.message, 'admin-required');
     assert.equal((await call('revokeInvite', { code }, participant.token)).error?.message, 'admin-required');
     await checkPrograms(admin, participant, outsider);
+    await checkReports(admin, participant, outsider);
     assert.deepEqual((await redeem(await issue('admin'), adminOnly.token)).result?.roles, ['admin']);
     assert.deepEqual((await redeem(await issue('admin'), participant.token)).result?.roles, ['participant', 'admin']);
 
@@ -108,6 +109,67 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
     await deleteApp(app);
   }
 });
+
+async function checkReports(admin, participant, outsider) {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Toronto', dateStyle: 'short' }).format(new Date());
+  const day = (offset) => new Date(Date.parse(today) + offset * 86_400_000).toISOString().slice(0, 10);
+  const timestamp = (offset) => Date.parse(`${day(offset)}T17:00:00Z`);
+  const title = { en: 'Report fixture', 'zh-CN': '统计示例' };
+  const programId = randomUUID();
+  const ref = church.collection('programs').doc(programId);
+  const references = [{ book: 'EPH', passage: '1:3' }, { book: 'EPH', passage: '1:4' }, { book: 'EPH', passage: '2:4-5' }];
+  const cycle = (id, start, end) => ({ id, start: day(start), end: day(end), references });
+  const plans = [
+    { id: 'alpha', title, start: day(-8), end: day(8), cycles: [cycle('early', -8, -2), cycle('current', -1, 1), cycle('upcoming', 2, 8)] },
+    { id: 'beta', title, start: day(0), end: day(2), cycles: [cycle('current', 0, 2)] },
+    { id: 'gamma', title, start: day(-12), end: day(-10), cycles: [cycle('empty', -12, -10)] },
+  ];
+  await ref.set({ id: programId, revision: 1, status: 'published', title, start: day(-12), end: day(8), plans });
+  try {
+    const batch = db.batch();
+    function enrollment(plan, id, data, records) {
+      const person = ref.collection('participation').doc(plan).collection('enrollments').doc(id);
+      batch.set(person, data);
+      for (const [cycleId, done] of Object.entries(records)) batch.set(person.collection('checkIns').doc(cycleId), { done });
+    }
+    const allDone = { write: true, recite: true, pray: true };
+    enrollment('alpha', 'fixture-a', { joinedAt: timestamp(-9), pairId: 'pair-one' }, { early: allDone, current: { write: true }, upcoming: allDone });
+    enrollment('alpha', 'fixture-b', { joinedAt: timestamp(0), pairId: null }, { early: allDone, current: allDone });
+    enrollment('alpha', 'fixture-c', { joinedAt: timestamp(-9), withdrawnAt: timestamp(-3), pairId: null }, { early: { write: true, pray: true }, current: allDone });
+    enrollment('beta', 'fixture-a', { joinedAt: timestamp(-2), pairId: null }, { current: { recite: true } });
+    await batch.commit();
+
+    assert.equal((await call('completionReport', { programId }, participant.token)).error?.message, 'admin-required');
+    const report = (await call('completionReport', { programId }, admin.token)).result;
+    assert.equal(report?.today, today);
+    assert.deepEqual(report.enrollment, { enrolled: 2, paired: 1, pending: 1 });
+    assert.deepEqual(report.completion, { eligible: 5, complete: 2, write: 4, recite: 3, pray: 3 });
+    assert.deepEqual(report.plans[0].cycles.map(({ eligible, complete, upcoming }) => [eligible, complete, upcoming]), [[2, 1, false], [2, 1, false], [0, 0, true]]);
+    assert.equal(report.plans[2].cycles[0].eligible, 0);
+    assert(!JSON.stringify(report).includes('fixture-a'));
+    await ref.update({ status: 'archived' });
+    assert.deepEqual((await call('completionReport', { programId }, admin.token)).result, report);
+
+    const request = { programId, planId: 'alpha', cycleId: 'early' };
+    assert.equal((await call('cycleScripture', { ...request, edition: 'preview-en' }, outsider.token)).error?.message, 'membership-required');
+    const en = (await call('cycleScripture', { ...request, edition: 'preview-en' }, participant.token)).result;
+    const zh = (await call('cycleScripture', { ...request, edition: 'preview-zh' }, participant.token)).result;
+    assert.match(en.attribution, /not a Bible translation/);
+    assert.match(zh.attribution, /并非圣经译文/);
+    assert.deepEqual(en.passages.map(({ text, ...reference }) => reference), references);
+    assert.deepEqual(en.passages.map(({ text }) => Boolean(text)), [true, false, true]);
+    assert.notEqual(en.passages[0].text, zh.passages[0].text);
+    assert.equal((await call('cycleScripture', { ...request, edition: 'unsupported' }, participant.token)).error?.message, 'invalid-selection');
+    const { lookupPassages } = require('../functions/scripture-text.cjs');
+    const fallback = await lookupPassages('preview-en', references, async () => { throw new Error('provider unavailable'); });
+    assert.deepEqual(fallback.passages, references.map((reference) => ({ ...reference, text: null })));
+    await ref.update({ status: 'draft' });
+    assert.equal((await call('completionReport', { programId }, admin.token)).error?.message, 'invalid-selection');
+    assert.equal((await call('cycleScripture', { ...request, edition: 'preview-en' }, participant.token)).error?.message, 'invalid-selection');
+  } finally {
+    await db.recursiveDelete(ref);
+  }
+}
 
 async function checkParticipation(admin, adminOnly) {
   const participants = await Promise.all([fixture(), fixture(), fixture(), fixture()]);
@@ -146,6 +208,10 @@ async function checkParticipation(admin, adminOnly) {
     assert.equal((await call('updateDisplayName', { displayName: '  ' }, b.token)).error?.message, 'invalid-display-name');
     assert.deepEqual((await call('updateDisplayName', { displayName: '  林姊妹  ' }, b.token)).result, { displayName: '林姊妹' });
     assert.equal((await get(a.token)).partner.displayName, '林姊妹');
+    const roster = (await call('pairingRoster', scope, admin.token)).result;
+    assert.equal(roster.find((item) => item.id === a.uid).partnerId, b.uid);
+    assert.equal(roster.find((item) => item.id === b.uid).displayName, '林姊妹');
+    assert(roster.every((item) => !Object.hasOwn(item, 'email') && !Object.hasOwn(item, 'phone')));
     assert.equal((await join(a)).result?.joined, true);
     assert.equal((await notices(a)).length, 1);
     assert.equal((await notices(b)).length, 1);

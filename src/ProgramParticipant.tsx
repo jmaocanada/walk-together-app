@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { displayReference } from '../functions/scripture.mjs';
-import { listPrograms } from './firebase';
+import { listPrograms, type ScriptureEdition } from './firebase';
 import type { Locale } from './plan';
 import { programMessages } from './program-messages';
 import { cycleDates, type Program } from './programs';
 import { PairInbox, Participation } from './Participation';
 import type { Activity } from './messages';
+import { ScriptureText } from './ScriptureText';
 
 export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
   locale: Locale; sample: ReactNode; earlierCheckIn: (id: string) => Activity[];
@@ -17,6 +17,7 @@ export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
   const [programId, setProgramId] = useState<string>();
   const [planId, setPlanId] = useState('');
   const [cycleId, setCycleId] = useState('');
+  const [edition, setEdition] = useState<ScriptureEdition | ''>('');
 
   useEffect(() => {
     let active = true;
@@ -57,8 +58,8 @@ export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
       <div className="weekly">
         <section className="assignment" aria-label={t.passages}>
           <h2>{t.passages}</h2>
-          <ul>{assignment.references.map((reference, index) => <li key={index}>{displayReference(reference, locale)}</li>)}</ul>
           <p>{cycleDates(locale, assignment.start, assignment.end)}</p>
+          <ScriptureText key={assignmentId} programId={program.id} planId={plan.id} cycle={assignment} locale={locale} edition={edition} onEdition={setEdition} />
         </section>
         <Participation key={assignmentId} locale={locale} program={program} plan={plan} cycle={assignment} prior={earlierCheckIn(assignmentId)} />
       </div>
