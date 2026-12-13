@@ -4,7 +4,7 @@ export type Activity = (typeof activities)[number];
 export const messages = {
   en: {
     app: 'Walk Together', language: 'Language', plans: 'Choose a plan', assignment: 'Sample weekly assignment',
-    book: 'Ephesians', checkIn: 'Weekly check-in', partner: 'Prayer partner', paired: 'Partner assigned (sample)',
+    book: 'Ephesians', checkIn: 'Weekly check-in', cycleCheckIn: 'Cycle check-in', partner: 'Prayer partner', paired: 'Partner assigned (sample)',
     pending: 'Partner pending (sample)', call: 'Set aside about ten minutes to recite and pray together.',
     waiting: 'You can keep checking in while you wait for a partner.',
     local: 'Your check-ins are saved in this browser.', storageError: 'This browser could not save your check-ins.',
@@ -17,7 +17,7 @@ export const messages = {
   },
   'zh-CN': {
     app: '在主里同行', language: '语言', plans: '选择计划', assignment: '每周经文示例',
-    book: '以弗所书', checkIn: '每周打卡', partner: '祷伴', paired: '已配对（示例）',
+    book: '以弗所书', checkIn: '每周打卡', cycleCheckIn: '本周期打卡', partner: '祷伴', paired: '已配对（示例）',
     pending: '等待配对（示例）', call: '约十分钟通话，一起背诵经文、彼此代祷。',
     waiting: '等待祷伴期间，你仍然可以打卡。',
     local: '打卡记录保存在此浏览器。', storageError: '此浏览器无法保存打卡记录。',

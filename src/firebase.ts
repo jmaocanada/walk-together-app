@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import type { Locale } from './plan';
+import type { Program } from './programs';
 
 export type InviteType = 'user' | 'admin' | 'both';
 type Role = 'participant' | 'admin';
@@ -24,3 +25,7 @@ export const register = httpsCallable<{ code: string; email: string; password: s
 export const redeemInvite = httpsCallable<{ code: string; phone?: string; group?: string; locale?: Locale }, Account>(functions, 'redeemInvite');
 export const issueInvite = httpsCallable<{ type: InviteType }, { code: string; expiresAt: number }>(functions, 'issueInvite');
 export const revokeInvite = httpsCallable<{ code: string }, { revoked: boolean }>(functions, 'revokeInvite');
+export const listPrograms = httpsCallable<{ admin?: boolean }, Program[]>(functions, 'listPrograms');
+export const importEphesians = httpsCallable<void, Program>(functions, 'importEphesians');
+export const saveProgram = httpsCallable<Program & { publish: boolean }, Program>(functions, 'saveProgram');
+export const archiveProgram = httpsCallable<{ id: string }, Program>(functions, 'archiveProgram');

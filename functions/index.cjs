@@ -4,6 +4,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { projectId, organizationId, inviteRoles, inviteId, createInvite } = require('./invitations.cjs');
+const programEndpoints = require('./programs.cjs');
 
 initializeApp({ projectId });
 const db = getFirestore();
@@ -191,3 +192,5 @@ exports.revokeInvite = onCall(async (request) => {
   });
   return { revoked: true };
 });
+
+Object.assign(exports, programEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));

@@ -77,6 +77,7 @@ test('verified invitations grant only the intended roles and keep profiles priva
     assert.equal((await redeem(code, outsider.token)).error?.message, 'unavailable-invite');
     assert.equal((await call('issueInvite', { type: 'admin' }, participant.token)).error?.message, 'admin-required');
     assert.equal((await call('revokeInvite', { code }, participant.token)).error?.message, 'admin-required');
+    await checkPrograms(admin, participant, outsider);
     assert.deepEqual((await redeem(await issue('admin'), adminOnly.token)).result?.roles, ['admin']);
     assert.deepEqual((await redeem(await issue('admin'), participant.token)).result?.roles, ['participant', 'admin']);
 
@@ -105,3 +106,47 @@ test('verified invitations grant only the intended roles and keep profiles priva
     await deleteApp(app);
   }
 });
+
+async function checkPrograms(admin, participant, outsider) {
+  const { parseReferences } = await import('../functions/scripture.mjs');
+  assert.deepEqual(parseReferences('2:4–5；约翰福音3：16', 'EPH'), [{ book: 'EPH', passage: '2:4-5' }, { book: 'JHN', passage: '3:16' }]);
+  assert.equal(parseReferences('2:8–4', 'EPH'), null);
+  const programId = randomUUID();
+  const title = { en: 'Test plan', 'zh-CN': '测试计划' };
+  const start = '2027-01-01';
+  const end = '2027-01-14';
+  const cycle = { id: 'cycle-one', start, end: '2027-01-07', references: [] };
+  const plan = { id: 'plan-one', title, start, end, cadence: 'weekly', defaultBook: 'EPH', cycles: [cycle] };
+  const program = { id: programId, title, start, end, plans: [plan], revision: 0 };
+  const ref = church.collection('programs').doc(programId);
+  try {
+    assert.equal((await call('listPrograms', {}, outsider.token)).error?.message, 'membership-required');
+    assert.equal((await call('listPrograms', { admin: true }, participant.token)).error?.message, 'admin-required');
+    assert.equal((await call('saveProgram', program, participant.token)).error?.message, 'admin-required');
+    const draft = (await call('saveProgram', program, admin.token)).result;
+    assert.equal(draft?.status, 'draft');
+    assert.equal((await call('listPrograms', {}, participant.token)).result.some((item) => item.id === programId), false);
+    assert.equal((await call('saveProgram', { ...program, publish: true, revision: 1 }, admin.token)).error?.message, 'missing-assignments');
+    const saveWithPlan = (update) => call('saveProgram', { ...program, revision: 1, plans: [{ ...plan, ...update }] }, admin.token);
+    assert.equal((await saveWithPlan({ end: '2027-01-15' })).error?.message, 'invalid-dates');
+    assert.equal((await saveWithPlan({ cadence: 'monthly' })).error?.message, 'invalid-program');
+    assert.equal((await saveWithPlan({ cycles: [cycle, { ...cycle, id: 'cycle-two' }] })).error?.message, 'overlapping-cycles');
+    const references = parseReferences('1:3; 2:4–5; John 3:16; Ps 23:1', 'EPH');
+    const assigned = { ...program, revision: 1, publish: true, plans: [{ ...plan, cycles: [{ ...cycle, references }] }] };
+    assert.equal((await call('saveProgram', assigned, participant.token)).error?.message, 'admin-required');
+    const published = (await call('saveProgram', assigned, admin.token)).result;
+    assert.equal(published?.status, 'published');
+    assert.deepEqual((await call('listPrograms', {}, participant.token)).result.find((item) => item.id === programId), published);
+    assert.equal((await call('saveProgram', assigned, admin.token)).error?.message, 'program-locked');
+    assert.equal((await call('archiveProgram', { id: programId }, participant.token)).error?.message, 'admin-required');
+    const archived = (await call('archiveProgram', { id: programId }, admin.token)).result;
+    assert.equal(archived?.status, 'archived');
+    assert.deepEqual(archived.plans, published.plans);
+    assert.deepEqual((await call('listPrograms', {}, participant.token)).result.find((item) => item.id === programId), archived);
+    const { ephesiansDraft } = require('../functions/ephesians.cjs');
+    assert.deepEqual(ephesiansDraft.plans.map((item) => item.cycles.length), [17, 18, 17]);
+    assert.deepEqual(ephesiansDraft.plans[0].cycles[11].references, [{ book: 'EPH', passage: '2:4-5' }]);
+  } finally {
+    await ref.delete();
+  }
+}
