@@ -39,7 +39,7 @@ export type Participation = {
   enrolled: boolean; archived: boolean; memberCode: string; pairId: string | null;
   own: CheckInRecord | null; partner: { displayName: string | null; checkIn: CheckInRecord } | null;
 };
-export type RosterEntry = { id: string; code: string; group: Group; pairId: string | null; partnerCode: string | null };
+export type RosterEntry = { id: string; code: string; displayName: string | null; group: Group; pairId: string | null; partnerId: string | null };
 export type PairNotice = { id: string; kind: 'paired' | 'pending'; programId: string; planId: string; createdAt: number; read: boolean };
 export const joinPlan = httpsCallable<PlanScope, { joined: boolean }>(functions, 'joinPlan');
 export const getParticipation = httpsCallable<CycleScope, Participation>(functions, 'getParticipation');
@@ -49,3 +49,15 @@ export const pairingRoster = httpsCallable<PlanScope, RosterEntry[]>(functions, 
 export const reassignPair = httpsCallable<PlanScope & { first: string; second: string; firstPair: string | null; secondPair: string | null }, { assigned: boolean }>(functions, 'reassignPair');
 export const pairInbox = httpsCallable<void, PairNotice[]>(functions, 'pairInbox');
 export const readPairNotice = httpsCallable<{ id: string }, { read: boolean }>(functions, 'readPairNotice');
+export type EnrollmentTotals = { enrolled: number; paired: number; pending: number };
+export type CompletionTotals = Record<Activity | 'eligible' | 'complete', number>;
+export type ReportCycle = CompletionTotals & { id: string; start: string; end: string; upcoming: boolean; paired: number; pending: number };
+export type SeasonReport = {
+  today: string; timeZone: string; enrollment: EnrollmentTotals; completion: CompletionTotals;
+  plans: Array<{ id: string; title: Record<Locale, string>; enrollment: EnrollmentTotals; completion: CompletionTotals; cycles: ReportCycle[] }>;
+};
+export type ScriptureEdition = 'preview-en' | 'preview-zh';
+export const completionReport = httpsCallable<{ programId: string }, SeasonReport>(functions, 'completionReport');
+export const cycleScripture = httpsCallable<CycleScope & { edition: ScriptureEdition }, {
+  attribution: string; passages: Array<{ book: string; passage: string; text: string | null }>;
+}>(functions, 'cycleScripture');

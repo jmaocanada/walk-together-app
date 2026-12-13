@@ -1,0 +1,26 @@
+export const reportMessages = {
+  en: {
+    title: 'Completion reports', season: 'Report season', refresh: 'Refresh report', loading: 'Loading report…',
+    empty: 'Publish a season to see completion reports.', error: 'Could not load the report. Try refreshing.',
+    date: 'Report date', enrollment: 'Current enrollment', enrolled: 'Enrolled', paired: 'Paired', pending: 'Waiting',
+    distinct: 'Season enrollment counts each person once. A person paired in any plan counts as paired for the season.',
+    completion: 'Cycle completion', write: 'Wrote from memory', recite: 'Recited together', pray: 'Prayed together', complete: 'All three complete',
+    eligible: 'Eligible', cycle: 'Cycle dates', future: 'Upcoming',
+    denominator: 'A person is eligible if they joined by the end of the cycle and had not withdrawn before it began. Waiting participants count, and upcoming cycles are excluded. Plan and season completion count each eligible person once per cycle.',
+    edition: 'Scripture text', references: 'References only', previewEn: 'English sample (preview only)', previewZh: '简体中文示例 (preview only)',
+    textLoading: 'Loading sample text…', textUnavailable: 'Text is unavailable. The Scripture references are shown below.',
+    noPassageText: 'Sample text unavailable for this reference.',
+  },
+  'zh-CN': {
+    title: '打卡统计', season: '统计年度计划', refresh: '刷新统计', loading: '正在加载统计…',
+    empty: '发布年度计划后即可查看打卡统计。', error: '无法加载统计，请刷新重试。',
+    date: '统计日期', enrollment: '当前参与情况', enrolled: '已加入', paired: '已配对', pending: '等待配对',
+    distinct: '年度参与人数按人去重。在任一分段计划中已配对的人，计入年度已配对人数。',
+    completion: '周期完成情况', write: '已默写', recite: '已一起背诵', pray: '已彼此代祷', complete: '三项均完成',
+    eligible: '计入人数', cycle: '周期日期', future: '尚未开始',
+    denominator: '在周期结束前已加入且未在周期开始前退出的人计入统计。等待配对者也计入，未来周期不计入。分段及年度完成统计按参与者与周期计数。',
+    edition: '经文显示', references: '仅显示经文出处', previewEn: 'English sample（仅供预览）', previewZh: '简体中文示例（仅供预览）',
+    textLoading: '正在加载示例文字…', textUnavailable: '无法加载文字，下方仍可查看经文出处。',
+    noPassageText: '此处暂无示例文字。',
+  },
+};

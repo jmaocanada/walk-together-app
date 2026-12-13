@@ -8,6 +8,7 @@ import { auth, checkInvitation, getAccount, issueInvite, redeemInvite, register,
 import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
+import { Reports } from './Reports';
 
 function message(error: unknown, t: AccountText) {
   const code = (error as { code?: string } | null)?.code;
@@ -256,6 +257,7 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
       {action.feedback}
     </section>
     <PairingAdmin locale={locale} />
+    <Reports locale={locale} />
     </div>
   );
 }

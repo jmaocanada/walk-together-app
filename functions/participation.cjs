@@ -191,9 +191,12 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
       return db.runTransaction(async (transaction) => {
         await readPlan(transaction, scope);
         const roster = await transaction.get(scope.enrollments);
+        if (roster.empty) return [];
+        const profiles = await transaction.getAll(...roster.docs.map((person) => memberRef(person.id)));
+        const names = new Map(profiles.map((profile) => [profile.id, profile.data()?.profile?.displayName ?? null]));
         return roster.docs.map((person) => {
           const { group, pairId, partner } = person.data();
-          return { id: person.id, code: memberCode(person.id), group, pairId, partnerCode: partner ? memberCode(partner) : null };
+          return { id: person.id, code: memberCode(person.id), displayName: names.get(person.id), group, pairId, partnerId: partner ?? null };
         }).sort((a, b) => a.code.localeCompare(b.code));
       }, { readOnly: true });
     }),

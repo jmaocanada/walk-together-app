@@ -49,9 +49,15 @@ Edit individual cycle passages and dates as needed. **Save draft** keeps the sch
 2. In the administrator view, publish a test schedule and create two participant invitations. Register a different fictional account on each device. Pick the same pairing group for both. Keep the administrator account in a separate browser profile if you want to test reassignment.
 3. On the PC, open a published plan and choose **Join this plan**. It shows **Waiting for a partner**. On the phone, join the same plan. Both accounts should show the other person’s display name and a pairing notification within a few seconds. Existing accounts can add or change a name under **Profile**.
 4. Check off an activity on one device. The other participant should see it under **Partner check-in** and can acknowledge it. A third participant in the same group stays pending until there is someone available. Joining a different plan or pairing group uses a separate waiting list.
-5. In **Administrator → Prayer partner management**, choose a plan, select two participant codes, review who will return to the waiting list, and confirm. Former partners keep their own check-ins. Newly assigned partners see completion after it is shared in their current pairing. Earlier browser-only progress is carried into the account when its owner first updates or shares it.
+5. In **Administrator → Prayer partner management**, choose a plan, select two participants by display name, review who will return to the waiting list, and confirm. Codes distinguish duplicate or missing names. Former partners keep their own check-ins. Newly assigned partners see completion after it is shared in their current pairing. Earlier browser-only progress is carried into the account when its owner first updates or shares it.
 
 The current profile only records the Brothers or Sisters pairing group. Matching prefers someone the participant has not been paired with earlier in the season. Matching across small groups can be added once that information is collected. No contact details or prayer requests appear in the partner view or notifications.
+
+### Review completion reports and preview Scripture text
+
+Open **Administrator → Completion reports**. The latest published season is selected by default. Archived seasons are available in the selector. Expand a plan to see each cycle and use **Refresh report** after checking in on another device. To test completion totals today, publish a fictional schedule that includes today’s date and have two test accounts join and check in. The 2027 Ephesians cycles remain marked upcoming while their dates are in the future. Report dates use the demo church’s `America/Toronto` time zone. Cycle pairing counts reflect current assignments for the people eligible in that cycle. Season enrollment counts distinct people, while completion totals count eligible participant-cycles.
+
+On a published assignment, the **Scripture text** selector starts at **References only**. English and Simplified Chinese preview editions use clearly labeled fictional text for Ephesians 1:3 and 2:4–5 to demonstrate lookup and attribution. Other assignments keep their references visible. Approved Bible editions and a live text provider can be connected to the server lookup after distribution terms are confirmed.
 
 ## Firebase emulators
 

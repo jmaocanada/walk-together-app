@@ -9,6 +9,12 @@ export type Cycle = Dates & { id: string; references: Reference[] };
 export type ProgramPlan = Dates & { id: string; title: Title; cadence: Cadence; defaultBook: string; cycles: Cycle[] };
 export type Program = Dates & { id: string; title: Title; status: Status; revision: number; plans: ProgramPlan[] };
 
+export function preferredSeason(programs: Program[] | undefined, selected: string) {
+  return programs?.find((program) => program.id === selected)
+    ?? programs?.filter((program) => program.status === 'published').at(-1)
+    ?? programs?.at(-1);
+}
+
 export function newId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
