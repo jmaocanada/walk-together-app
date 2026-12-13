@@ -161,21 +161,28 @@ async function checkReports(admin, participant, outsider) {
     assert.deepEqual((await call('completionReport', { programId }, admin.token)).result, report);
 
     const request = { programId, planId: 'alpha', cycleId: 'early' };
-    assert.equal((await call('cycleScripture', { ...request, edition: 'preview-en' }, outsider.token)).error?.message, 'membership-required');
-    const en = (await call('cycleScripture', { ...request, edition: 'preview-en' }, participant.token)).result;
-    const zh = (await call('cycleScripture', { ...request, edition: 'preview-zh' }, participant.token)).result;
-    assert.match(en.attribution, /not a Bible translation/);
-    assert.match(zh.attribution, /并非圣经译文/);
+    assert.equal((await call('cycleScripture', { ...request, edition: 'web' }, outsider.token)).error?.message, 'membership-required');
+    const en = (await call('cycleScripture', { ...request, edition: 'web' }, participant.token)).result;
+    assert.match(en.attribution, /World English Bible/);
     assert.deepEqual(en.passages.map(({ text, ...reference }) => reference), references);
-    assert.deepEqual(en.passages.map(({ text }) => Boolean(text)), [true, false, true]);
-    assert.notEqual(en.passages[0].text, zh.passages[0].text);
     assert.equal((await call('cycleScripture', { ...request, edition: 'unsupported' }, participant.token)).error?.message, 'invalid-selection');
-    const { lookupPassages } = require('../functions/scripture-text.cjs');
-    const fallback = await lookupPassages('preview-en', references, async () => { throw new Error('provider unavailable'); });
+    const { lookupPassages, readPassage } = require('../functions/scripture-text.cjs');
+    const fallback = await lookupPassages('web', references, async () => { throw new Error('provider unavailable'); });
     assert.deepEqual(fallback.passages, references.map((reference) => ({ ...reference, text: null })));
+    const rows = (chapter, verses) => ({ chapter, verses: verses.map((verse) => ({ verse, text: `Fixture ${chapter}:${verse}` })) });
+    const span = await readPassage('cus', { book: 'EPH', passage: '1:2-2:2' }, async (path) => {
+      assert.equal(path, 'cus/49');
+      return { abbreviation: 'cus', chapters: [rows(1, [1, 2, 3]), rows(2, [1, 2, 3])] };
+    });
+    assert.equal(span, 'Fixture 1:2\nFixture 1:3\nFixture 2:1\nFixture 2:2');
     await ref.update({ status: 'draft' });
     assert.equal((await call('completionReport', { programId }, admin.token)).error?.message, 'invalid-selection');
-    assert.equal((await call('cycleScripture', { ...request, edition: 'preview-en' }, participant.token)).error?.message, 'invalid-selection');
+    assert.equal((await call('cycleScripture', { ...request, edition: 'web' }, participant.token)).error?.message, 'invalid-selection');
+    assert.equal((await call('previewScripture', { edition: 'cus', references }, participant.token)).error?.message, 'admin-required');
+    assert.equal((await call('previewScripture', { edition: 'cus', references: [{ book: 'EPH', passage: 'nope' }] }, admin.token)).error?.message, 'invalid-selection');
+    const zh = (await call('previewScripture', { edition: 'cus', references }, admin.token)).result;
+    assert.match(zh.attribution, /和合本/);
+    assert.deepEqual(zh.passages.map(({ text, ...reference }) => reference), references);
   } finally {
     await db.recursiveDelete(ref);
   }

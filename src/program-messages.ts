@@ -20,7 +20,7 @@ export const programMessages = {
     dates: 'Check that cycle dates fall within their plan, and plan dates fall within the season.', overlap: 'Cycle dates must be in order and cannot overlap.',
     titles: 'Enter English and Simplified Chinese titles for the season and all plans.', incomplete: 'Add at least one plan and assign passages to every cycle before publishing.',
     conflict: 'This draft changed in another window. Reload before making more edits.', locked: 'This schedule is read-only.', loading: 'Loading schedules…',
-    retry: 'Retry', cycle: 'Choose a cycle', partnerLater: 'Prayer partnership',
+    retry: 'Retry', cycle: 'Choose a cycle', partnerLater: 'Prayer partnership', versePreview: 'Preview Scripture text',
   },
   'zh-CN': {
     workspace: '计划管理', newProgram: '新建年度计划', import: '导入 2027 年以弗所书计划', seasons: '年度计划',
@@ -43,6 +43,6 @@ export const programMessages = {
     dates: '请确认周期日期在分段计划内，且分段计划日期在年度计划内。', overlap: '周期日期必须按顺序排列，且不可重叠。',
     titles: '请为年度计划和所有分段计划填写英文及简体中文标题。', incomplete: '发布前，请添加至少一个分段计划，并为每个周期安排经文。',
     conflict: '此草稿已在其他窗口更新。请刷新后再编辑。', locked: '此安排为只读。', loading: '正在加载安排…',
-    retry: '重试', cycle: '选择周期', partnerLater: '祷伴关系',
+    retry: '重试', cycle: '选择周期', partnerLater: '祷伴关系', versePreview: '预览经文',
   },
 };

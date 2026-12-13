@@ -1,46 +1,63 @@
 import { useEffect, useState } from 'react';
-import { displayReference } from '../functions/scripture.mjs';
-import { cycleScripture, type ScriptureEdition } from './firebase';
+import { displayReference, type Reference } from '../functions/scripture.mjs';
+import { cycleScripture, previewScripture, type ScriptureEdition, type ScriptureLookup } from './firebase';
 import type { Locale } from './plan';
-import type { Cycle } from './programs';
 import { reportMessages } from './report-messages';
 
-export function ScriptureText({ programId, planId, cycle, locale, edition, onEdition }: {
-  programId: string; planId: string; cycle: Cycle; locale: Locale;
-  edition: ScriptureEdition | ''; onEdition: (edition: ScriptureEdition | '') => void;
+export function ScriptureText({ scope, references, locale, edition: selectedEdition, onEdition }: {
+  scope?: { programId: string; planId: string; cycleId: string };
+  references: Reference[];
+  locale: Locale;
+  edition?: ScriptureEdition | '';
+  onEdition?: (edition: ScriptureEdition | '') => void;
 }) {
   const t = reportMessages[locale];
-  const [result, setResult] = useState<Awaited<ReturnType<typeof cycleScripture>>['data']>();
-  const [error, setError] = useState(false);
-  const cycleId = cycle.id;
+  const [localEdition, setLocalEdition] = useState<ScriptureEdition | ''>();
+  const edition = selectedEdition ?? localEdition ?? (locale === 'zh-CN' ? 'cus' : 'web');
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ key: string; data?: ScriptureLookup }>();
+  const { programId, planId, cycleId } = scope ?? {};
+  const isPreview = !scope;
+  const key = JSON.stringify([programId, planId, cycleId, edition, references, attempt]);
 
   useEffect(() => {
+    if (!edition || references.length === 0) return;
     let active = true;
-    if (edition) cycleScripture({ programId, planId, cycleId, edition }).then(({ data }) => {
-      if (active) setResult(data);
-    }).catch(() => { if (active) setError(true); });
-    return () => { active = false; };
-  }, [programId, planId, cycleId, edition]);
+    const timeout = window.setTimeout(() => {
+      const lookup = programId && planId && cycleId
+        ? cycleScripture({ programId, planId, cycleId, edition })
+        : previewScripture({ edition, references });
+      lookup.then(({ data }) => {
+        if (active) setResult({ key, data });
+      }).catch(() => { if (active) setResult({ key }); });
+    }, isPreview ? 250 : 0);
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [programId, planId, cycleId, edition, references, key, isPreview]);
+
+  const loaded = result?.key === key ? result : undefined;
+  const showText = Boolean(edition && references.length);
+  const noText = loaded && !loaded.data?.passages.some((passage) => passage.text);
 
   return <div className="scripture-reader">
-    <label>{t.edition}<select aria-label={t.edition} value={edition} onChange={(event) => {
-      setResult(undefined);
-      setError(false);
-      onEdition(event.target.value as ScriptureEdition | '');
+    <label>{t.edition}<select value={edition} onChange={(event) => {
+      const value = event.target.value as ScriptureEdition | '';
+      if (onEdition) onEdition(value);
+      else setLocalEdition(value);
     }}>
+      <option value="web" lang="en">World English Bible</option>
+      <option value="cus" lang="zh-CN">和合本（简体）</option>
       <option value="">{t.references}</option>
-      <option value="preview-en" lang="en">{t.previewEn}</option>
-      <option value="preview-zh" lang="zh-CN">{t.previewZh}</option>
     </select></label>
-    {edition && error && <p role="status">{t.textUnavailable}</p>}
-    {edition && !result && !error && <p role="status">{t.textLoading}</p>}
-    <ul>{cycle.references.map((reference, index) => {
-      const passage = result?.passages[index];
+    {showText && !loaded && <p role="status">{t.textLoading}</p>}
+    {showText && noText && <p role="status">{t.textUnavailable} <button type="button" className="secondary" onClick={() => setAttempt((count) => count + 1)}>{t.textRetry}</button></p>}
+    <ul>{references.map((reference, index) => {
+      const passage = loaded?.data?.passages[index];
       return <li key={index}>
         <strong>{displayReference(reference, locale)}</strong>
-        {passage && <p lang={passage.text ? (edition === 'preview-zh' ? 'zh-CN' : 'en') : locale}>{passage.text ?? t.noPassageText}</p>}
+        {passage?.text ? <p lang={edition === 'cus' ? 'zh-CN' : 'en'}>{passage.text}</p>
+          : passage && !noText && <p>{t.noPassageText}</p>}
       </li>;
     })}</ul>
-    {result && <small lang={edition === 'preview-zh' ? 'zh-CN' : 'en'}>{result.attribution}</small>}
+    {loaded?.data && !noText && <small><a href={loaded.data.source} target="_blank" rel="noreferrer">{loaded.data.attribution}</a></small>}
   </div>;
 }
