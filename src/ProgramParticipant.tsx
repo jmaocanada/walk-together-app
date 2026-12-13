@@ -17,6 +17,8 @@ export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
   const [programId, setProgramId] = useState<string>();
   const [planId, setPlanId] = useState('');
   const [cycleId, setCycleId] = useState('');
+  const [callFocus, setCallFocus] = useState<{ id: string; request: number }>();
+  const [threadFocus, setThreadFocus] = useState<{ id: string; pairId?: string; request: number }>();
   const [edition, setEdition] = useState<ScriptureEdition | ''>('');
 
   useEffect(() => {
@@ -34,7 +36,16 @@ export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
   const assignment = plan.cycles.find((item) => item.id === cycleId) ?? plan.cycles[0];
   const assignmentId = `${program.id}:${plan.id}:${assignment.id}`;
   return <>
-    <PairInbox locale={locale} catalog={catalog} />
+    <PairInbox locale={locale} catalog={catalog} onOpen={(notice) => {
+      setProgramId(notice.programId);
+      setPlanId(notice.planId);
+      setCycleId(notice.cycleId ?? '');
+      if (notice.cycleId) {
+        const id = `${notice.programId}:${notice.planId}:${notice.cycleId}`;
+        if (notice.kind === 'partner-message') setThreadFocus((previous) => ({ id, pairId: notice.threadId, request: (previous?.request ?? 0) + 1 }));
+        else setCallFocus((previous) => ({ id, request: (previous?.request ?? 0) + 1 }));
+      }
+    }} />
     <div className="card account-panel participant-picker">
       <label>{t.seasons}<select value={programId === 'sample' ? 'sample' : program.id} onChange={(event) => {
         setProgramId(event.target.value);
@@ -61,7 +72,9 @@ export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
           <p>{cycleDates(locale, assignment.start, assignment.end)}</p>
           <ScriptureText key={assignmentId} programId={program.id} planId={plan.id} cycle={assignment} locale={locale} edition={edition} onEdition={setEdition} />
         </section>
-        <Participation key={assignmentId} locale={locale} program={program} plan={plan} cycle={assignment} prior={earlierCheckIn(assignmentId)} />
+        <Participation key={assignmentId} locale={locale} program={program} plan={plan} cycle={assignment}
+          prior={earlierCheckIn(assignmentId)} callFocus={callFocus?.id === assignmentId ? callFocus.request : undefined}
+          threadFocus={threadFocus?.id === assignmentId ? threadFocus : undefined} />
       </div>
     </>}
   </>;

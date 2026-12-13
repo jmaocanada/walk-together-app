@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Partner media is served only through the authenticated Functions API.
+    match /{object=**} {
+      allow read, write: if false;
+    }
+  }
+}

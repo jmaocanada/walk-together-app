@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "emulators:bootstrap": "node functions/bootstrap.cjs",
+    "emulators:cleanup": "node functions/cleanup-partner-content.cjs",
     "test:onboarding": "node --test scripts/onboarding.test.cjs",
     "emulators": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/emulators.ps1"
   },

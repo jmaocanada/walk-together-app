@@ -1,6 +1,8 @@
-const { randomInt } = require('node:crypto');
+const { createHash, randomInt } = require('node:crypto');
 const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const { nextCall, callView } = require('./call-scheduling.cjs');
+const { churchDay, churchTimeZone } = require('./calendar.cjs');
 
 const activities = ['write', 'recite', 'pray'];
 const memberCode = (uid) => uid.slice(-8).toUpperCase();
@@ -49,6 +51,10 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
 
   function inbox(uid) {
     return organization.collection('inboxes').doc(uid).collection('items');
+  }
+
+  function callPlan(scope, pairId, cycleId) {
+    return scope.pairs.doc(pairId).collection('callPlans').doc(cycleId);
   }
 
   function notify(transaction, scope, uid, pair, kind, at) {
@@ -119,22 +125,55 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         const pairId = current?.pairId;
         const partner = current?.partner;
         let partnerView = null;
+        let schedule = null;
         if (partner && pairId) {
-          const [profile, checkIn] = await transaction.getAll(
+          const [profile, checkIn, proposal] = await transaction.getAll(
             memberRef(partner), scope.enrollments.doc(partner).collection('checkIns').doc(cycle.id),
+            callPlan(scope, pairId, cycle.id),
           );
           const record = checkIn.data();
           partnerView = {
             displayName: profile.data()?.profile.displayName ?? null,
             checkIn: checkInSummary(record?.pairId === pairId ? record : undefined, pairId),
           };
+          schedule = callView(proposal.data(), uid);
         }
         return {
           enrolled: member.exists, memberCode: memberCode(uid), archived: program.status === 'archived', pairId: pairId ?? null,
           own: own.exists ? checkInSummary(own.data(), pairId) : null,
-          partner: partnerView,
+          partner: partnerView, call: schedule, churchTimeZone,
+          callSchedulingOpen: program.status === 'published' && churchDay(Date.now()) <= cycle.end,
         };
       }, { readOnly: true });
+    }),
+    updateCallPlan: onCall(async (request) => {
+      const { uid } = await participant(request);
+      const scope = scopeFor(request.data);
+      const { pairId, action, startsAt, revision } = request.data;
+      return db.runTransaction(async (transaction) => {
+        const { program, plan } = await readPlan(transaction, scope);
+        requirePublished(program);
+        const cycle = cycleFrom(plan, request.data.cycleId);
+        const enrollment = (await transaction.get(scope.enrollments.doc(uid))).data();
+        if (!enrollment?.partner || !enrollment.pairId) fail('permission-denied', 'partner-required');
+        if (enrollment.pairId !== pairId) fail('aborted', 'pairing-changed');
+        const proposalRef = callPlan(scope, enrollment.pairId, cycle.id);
+        const [pair, proposal] = await transaction.getAll(scope.pairs.doc(enrollment.pairId), proposalRef);
+        const members = pair.data()?.members ?? [];
+        if (!members.includes(uid) || !members.includes(enrollment.partner) || pair.data()?.endedAt) {
+          fail('permission-denied', 'partner-required');
+        }
+        const previous = proposal.data();
+        if ((previous?.revision ?? 0) !== revision) fail('aborted', 'call-changed');
+        const now = Date.now();
+        const next = nextCall(previous, action, startsAt, uid, cycle, now);
+        const noticeId = createHash('sha256').update(`${enrollment.pairId}:${cycle.id}:${next.revision}`).digest('hex');
+        transaction.set(proposalRef, next);
+        transaction.create(inbox(enrollment.partner).doc(noticeId), {
+          kind: `call-${next.status}`, programId: scope.programId, planId: scope.planId, cycleId: cycle.id, createdAt: now, read: false,
+        });
+        return callView(next, uid);
+      });
     }),
     saveCycleCheckIn: onCall(async (request) => {
       const { uid } = await participant(request);

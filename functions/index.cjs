@@ -8,6 +8,7 @@ const programEndpoints = require('./programs.cjs');
 const participationEndpoints = require('./participation.cjs');
 const reportEndpoints = require('./reports.cjs');
 const scriptureEndpoints = require('./scripture-text.cjs');
+const partnerEndpoints = require('./partner-sharing.cjs');
 
 initializeApp({ projectId });
 const db = getFirestore();
@@ -219,3 +220,4 @@ Object.assign(exports, programEndpoints(db, organization, requireAdmin, verified
 Object.assign(exports, participationEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));
 Object.assign(exports, reportEndpoints(db, organization, requireAdmin));
 Object.assign(exports, scriptureEndpoints(organization, verifiedUser, memberRef));
+Object.assign(exports, partnerEndpoints(db, organization, verifiedUser, memberRef));

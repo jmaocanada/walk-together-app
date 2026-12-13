@@ -1,13 +1,7 @@
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const { churchDay, churchTimeZone } = require('./calendar.cjs');
 
 const activities = ['write', 'recite', 'pray'];
-const demoTimeZone = 'America/Toronto';
-const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: demoTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-
-function day(timestamp) {
-  const parts = Object.fromEntries(calendar.formatToParts(timestamp).map(({ type, value }) => [type, value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
 
 function counts() {
   return { eligible: 0, complete: 0, write: 0, recite: 0, pray: 0 };
@@ -33,8 +27,8 @@ function summarizePlan(plan, enrollments, today) {
   for (const enrollment of enrollments) {
     const { joinedAt, withdrawnAt, pairId, id, records } = enrollment;
     if (!Number.isFinite(joinedAt)) continue;
-    const joined = day(joinedAt);
-    const withdrew = Number.isFinite(withdrawnAt) ? day(withdrawnAt) : null;
+    const joined = churchDay(joinedAt);
+    const withdrew = Number.isFinite(withdrawnAt) ? churchDay(withdrawnAt) : null;
     if (joined > today) continue;
     if (!withdrew || withdrew > today) {
       currentIds.add(id);
@@ -69,7 +63,7 @@ module.exports = function reportEndpoints(db, organization, requireAdmin) {
         throw new HttpsError('invalid-argument', 'invalid-selection');
       }
       const ref = organization.collection('programs').doc(id);
-      const today = day(Date.now());
+      const today = churchDay(Date.now());
       return db.runTransaction(async (transaction) => {
         const program = (await transaction.get(ref)).data();
         if (!program || !['published', 'archived'].includes(program.status)) {
@@ -90,7 +84,7 @@ module.exports = function reportEndpoints(db, organization, requireAdmin) {
           summary.pairedIds.forEach((uid) => paired.add(uid));
           plans.push(summary.plan);
         }
-        return { today, timeZone: demoTimeZone, enrollment: enrollmentStats(current, paired), completion: sumCycles(plans.map((item) => item.completion)), plans };
+        return { today, timeZone: churchTimeZone, enrollment: enrollmentStats(current, paired), completion: sumCycles(plans.map((item) => item.completion)), plans };
       }, { readOnly: true });
     }),
   };

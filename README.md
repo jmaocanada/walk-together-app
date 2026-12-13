@@ -59,6 +59,18 @@ Open **Administrator → Completion reports**. The latest published season is se
 
 On a published assignment, the **Scripture text** selector starts at **References only**. English and Simplified Chinese preview editions use clearly labeled fictional text for Ephesians 1:3 and 2:4–5 to demonstrate lookup and attribution. Other assignments keep their references visible. Approved Bible editions and a live text provider can be connected to the server lookup after distribution terms are confirmed.
 
+### Schedule a prayer call
+
+With two paired test accounts, open the same cycle of a published plan. On one device, choose **Suggest a time** under **Plan a prayer call**. Use a future time within the cycle. The form uses your device’s local time, and the server checks the cycle dates in the demo church’s `America/Toronto` time zone.
+
+On the other device, look for the notification or open the same cycle. Confirm, decline, or suggest another time. Confirmation and cancellation appear on both devices. Notifications announce changes without including the proposed date or time. Archived cycles are read-only. When a pairing changes, the old call proposal is no longer visible, and the new pair starts with a blank schedule for that cycle.
+
+### Message and share a memorization check-in
+
+With paired test accounts, open the same published cycle and expand **Private partner chat**. Send a text message; the partner should receive an in-app inbox item and see it in the conversation. To share a photo, use the camera or choose a fictional test image. To share audio, hold the recording button or select a test audio file. Open the attachment from the other account. The sender can choose **Delete for both**; the item and its stored file are removed for both accounts. Use only synthetic test content.
+
+When an administrator reassigns a participant, the former pair can read its old conversation for 30 days, but cannot send new messages or attachments. The replacement partner cannot open the former thread. After the 30-day window, the local cleanup task deletes messages and media. A participant with an admin role does not gain access through that role. Phone camera and live microphone access requires trusted HTTPS; selecting an existing file works in the local HTTP preview.
+
 ## Firebase emulators
 
 For Windows, install Git, Node.js 22.12 or a newer supported LTS release, and [Eclipse Temurin Java 21](https://adoptium.net/temurin/releases/?version=21). Make sure `git`, `node`, and `java` are on your PATH. The emulator launcher also accepts a portable Java installation under `.firebase/java/` with `bin/java.exe` inside its extracted directory.
@@ -69,7 +81,7 @@ After installing the web and Functions dependencies as shown above, start the em
 npm.cmd run emulators
 ```
 
-The first start downloads the emulator binaries. Open the dashboard at <http://127.0.0.1:4000>. Authentication uses port 9099, Firestore 8080, and Functions 5001. Press Ctrl+C to stop the suite. The launcher uses the local demo project `demo-walk-together`, which needs no Firebase login or cloud project. Firestore denies direct client reads and writes. The local Functions backend validates signed-in accounts and authorizes access to invitation and profile records. Use fictional data in the emulators.
+The first start downloads the emulator binaries. Open the dashboard at <http://127.0.0.1:4000>. Authentication uses port 9099, Firestore 8080, Functions 5001, and Storage 9199. Press Ctrl+C to stop the suite. The launcher uses the local demo project `demo-walk-together`, which needs no Firebase login or cloud project. Firestore denies direct client reads and writes. Storage denies direct client access; the local Functions backend validates each participant and pairing before returning private media. A local cleanup task runs every five minutes while the emulator launcher is open. Use fictional data in the emulators.
 
 The [first build increment](docs/build-plan.md#first-iteration-handoff) is a local React, TypeScript, and Vite prototype with bilingual navigation, sample plan cycles, and completion-only check-ins.
 

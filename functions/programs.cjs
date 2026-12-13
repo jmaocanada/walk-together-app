@@ -114,7 +114,7 @@ module.exports = function programEndpoints(db, organization, requireAdmin, verif
       return db.runTransaction(async (transaction) => {
         const current = (await transaction.get(ref)).data();
         if (current?.status !== 'published') throw new HttpsError('failed-precondition', 'program-locked');
-        const stored = { ...current, status: 'archived', revision: current.revision + 1 };
+        const stored = { ...current, status: 'archived', archivedAt: Date.now(), revision: current.revision + 1 };
         transaction.set(ref, stored);
         return stored;
       });
