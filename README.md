@@ -35,6 +35,14 @@ Open the URL that Vite prints. To test on a phone, connect it to the same truste
 
 Run `npm.cmd run build` to check types and build the UI. While the emulators are running, run `npm.cmd run test:onboarding` to verify permissions and invitation behavior. Tests add fictional records to the emulators. Account and invitation data reset when the suite stops unless imported separately.
 
+### Draft and publish Scripture schedules
+
+In **Administrator → Plan administration**, choose **Import 2027 Ephesians** to open a draft with the three plans and all 52 ordered references. The imported cycle dates are provisional. Confirm them with the ministry lead before using the schedule with participants.
+
+For a new season, enter its dates and titles in both languages, then add a plan. Set its cadence and choose **Generate cycle dates**. Short intervals at the end are shown in the date preview. Select the default Bible book, then open **Paste passage list**. Use one line per cycle, separate multiple passages in a cycle with semicolons, or paste a single comma-separated list. For example, `1:3; 1:4` assigns two passages to the same cycle, while a new line moves to the next cycle. Preview the mapping before applying. Existing assignments stay in place unless you explicitly choose to replace them.
+
+Edit individual cycle passages and dates as needed. **Save draft** keeps the schedule private to administrators. **Review and publish** shows the complete schedule before it becomes visible to participants. Publishing requires passages in every cycle and valid, ordered dates. Published schedules are read-only. **Archive season** keeps the schedule and its browser-saved check-ins available for review. The emulator test command also checks this schedule lifecycle and access rules.
+
 ## Firebase emulators
 
 For Windows, install Git, Node.js 22.12 or a newer supported LTS release, and [Eclipse Temurin Java 21](https://adoptium.net/temurin/releases/?version=21). Make sure `git`, `node`, and `java` are on your PATH. The emulator launcher also accepts a portable Java installation under `.firebase/java/` with `bin/java.exe` inside its extracted directory.

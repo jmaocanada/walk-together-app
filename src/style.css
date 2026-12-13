@@ -75,6 +75,30 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .account-panel [role="alert"] { color: #852c20; }
 .add-invite { margin-top: 1rem; }
 .add-invite summary { cursor: pointer; }
+.admin-workspace { display: grid; gap: 1rem; align-items: start; }
+.admin-workspace > .account-panel, .participant-picker { width: 100%; max-width: none; }
+.participant-picker { margin-bottom: 1rem; }
+.program-editor { padding: 0; border: 0; min-width: 0; margin: 1rem 0; }
+.program-editor legend { font-weight: 700; padding: 0; margin-bottom: .6rem; }
+.program-fields { display: grid; gap: .7rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.program-fields label { min-width: 0; }
+.plan-editor, .schedule-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.plan-editor .program-fields + .program-fields { margin-top: .7rem; }
+.bulk-assign { margin: .85rem 0; padding: .85rem; background: #e8efe5; border-radius: .65rem; }
+.bulk-assign p, .bulk-assign label, .paste-results { margin-block: .6rem; }
+.bulk-assign textarea { width: 100%; resize: vertical; font: inherit; padding: .55rem; border: 1px solid #698775; border-radius: .45rem; }
+.program-admin summary { cursor: pointer; font-weight: 600; }
+.cycle-rows { display: grid; gap: .65rem; padding: 0; list-style: none; }
+.cycle-row { display: grid; gap: .4rem; padding: .65rem; border: 1px solid var(--line); border-radius: .55rem; }
+.cycle-row input[aria-invalid="true"] { border-color: #852c20; }
+.schedule-preview details { margin-top: .85rem; }
+.schedule-preview ol { padding-inline-start: 1.5rem; }
+.schedule-preview li, .paste-results li { padding-block: .15rem; }
+
+@media (min-width: 52rem) {
+  .admin-workspace { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .admin-workspace .program-admin { grid-column: 1; }
+}
 
 @media (max-width: 43rem) {
   .weekly, .plan-options { grid-template-columns: 1fr; }

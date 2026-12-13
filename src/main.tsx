@@ -4,6 +4,8 @@ import logo from '../docs/Open Bible, Walking Together.png';
 import { activities, messages, type Activity } from './messages';
 import { season, type Locale } from './plan';
 import { Accounts } from './Accounts';
+import { ProgramParticipant } from './ProgramParticipant';
+import type { Cadence } from './programs';
 import './style.css';
 
 const localeKey = 'walk-together:locale';
@@ -30,7 +32,7 @@ function dateRange(locale: Locale, dates: [string, string], options: Intl.DateTi
   return format.formatRange(new Date(dates[0]), new Date(dates[1]));
 }
 
-function CheckIn({ assignmentId, locale, uid }: { assignmentId: string; locale: Locale; uid: string }) {
+function CheckIn({ assignmentId, locale, uid, cadence = 'weekly' }: { assignmentId: string; locale: Locale; uid: string; cadence?: Cadence }) {
   const t = messages[locale];
   const key = `walk-together:check-in:${uid}:${assignmentId}`;
   const [done, setDone] = useState(() => {
@@ -48,7 +50,7 @@ function CheckIn({ assignmentId, locale, uid }: { assignmentId: string; locale: 
   return (
     <section className="card check-in" aria-labelledby="check-in-title">
       <div className="check-in-heading">
-        <h2 id="check-in-title">{t.checkIn}</h2>
+        <h2 id="check-in-title">{cadence === 'weekly' ? t.checkIn : t.cycleCheckIn}</h2>
         <p className="progress" role="status">{t.progress(done.length)}</p>
       </div>
       <div className="tasks">
@@ -100,7 +102,8 @@ function App() {
       </header>
       <main>
         <Accounts locale={locale} onLocale={chooseLocale} onPreferred={loadPreferred}>
-          {(uid) => <Participant key={uid} uid={uid} locale={locale} />}
+          {(uid) => <ProgramParticipant key={uid} locale={locale} sample={<Participant uid={uid} locale={locale} />}
+            checkIn={(id, cadence) => <CheckIn key={id} assignmentId={id} locale={locale} uid={uid} cadence={cadence} />} />}
         </Accounts>
       </main>
     </>

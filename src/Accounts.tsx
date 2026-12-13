@@ -6,6 +6,7 @@ import {
 import { accountMessages, type AccountText } from './account-messages';
 import { auth, checkInvitation, getAccount, issueInvite, redeemInvite, register, revokeInvite, type Account, type InviteType } from './firebase';
 import type { Locale } from './plan';
+import { ProgramAdmin } from './ProgramAdmin';
 
 function message(error: unknown, t: AccountText) {
   const code = (error as { code?: string } | null)?.code;
@@ -198,8 +199,10 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
   const action = useAction(t);
   const [issued, setIssued] = useState<{ code: string; expiresAt: number }>();
   return (
+    <div className="admin-workspace">
+    <ProgramAdmin locale={locale} />
     <section className="card account-panel">
-      <h1>{t.workspace}</h1>
+      <h2>{t.issue}</h2>
       <form onSubmit={(event) => {
         const value = fields(event);
         void action.run(async () => setIssued((await issueInvite({ type: value('type') as InviteType })).data));
@@ -225,6 +228,7 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
       </form>
       {action.feedback}
     </section>
+    </div>
   );
 }
 
@@ -265,7 +269,7 @@ function MemberArea({ user, locale, onLocale, onPreferred, children }: AccountPr
       {isAdmin && <a href="/admin" aria-current={showWorkspace ? 'page' : undefined}>{t.admin}</a>}
     </nav>
     {showWorkspace
-      ? isAdmin ? <AdminWorkspace locale={locale} /> : <p role="alert" className="card account-panel">{t.access}</p>
+      ? isAdmin ? <><h1>{t.workspace}</h1><AdminWorkspace locale={locale} /></> : <p role="alert" className="card account-panel">{t.access}</p>
       : children(user.uid)}
     <details className="card account-panel add-invite"><summary>{t.addInvitation}</summary>{inviteForm}</details>
   </>;
