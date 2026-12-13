@@ -23,14 +23,14 @@ npm.cmd run emulators:bootstrap
 npm.cmd run dev
 ```
 
-Open the URL that Vite prints. To test on a phone, connect it to the same trusted Wi-Fi as the computer, run `npm.cmd run dev -- --host`, and open the **Network** URL in the phone browser. Vite passes the account requests to the emulators on the PC. Sample check-ins are stored per account in each browser. The original anonymous prototype check-ins stay separate.
+Open the URL that Vite prints. To test on a phone, connect it to the same trusted Wi-Fi as the computer, run `npm.cmd run dev -- --host`, and open the **Network** URL in the phone browser. Vite passes account and app requests to the emulators on the PC. Check-ins for published plans are stored in Firestore. Follow the [HTTPS preview instructions](docs/staging-pilot.md#local-https-preview-on-a-phone) before testing live recording on a phone.
 
 ### Try invitation-only onboarding
 
-1. Keep the seven-character code printed by `emulators:bootstrap`. Select **Create account** in the app and validate the invitation first. Then enter a fictional email such as `volunteer@example.test` and a test password.
+1. `emulators:bootstrap` prints three seven-character codes. Use **Super user** for the first account that needs both roles. Select **Create account**, validate the code, and enter a fictional email such as `volunteer@example.test` and a test password.
 2. Open the verification link printed in the emulator PowerShell window **on the PC**. Back in the app, select **I’ve verified my email**.
-3. Enter a fictional display name and contact number such as `416-555-0101`, choose Brothers or Sisters and a preferred language, and complete onboarding. The invitation is already linked to the new account. The default bootstrap invitation grants both roles.
-4. Switch to **Administrator** to create participant, administrator, or combined invitations. For local testing, you can also run `npm.cmd run emulators:bootstrap -- user`, `npm.cmd run emulators:bootstrap -- admin`, or `npm.cmd run emulators:bootstrap -- both`. Test another account in a separate browser profile or after signing out. Accounts without a verified email and a redeemed invitation cannot open the participant workspace. A participant-only account should see an access message at `/admin`.
+3. Enter a fictional display name and contact number such as `416-555-0101`, choose Brothers or Sisters and a preferred language, and complete onboarding. The invitation is already linked to the new account.
+4. Switch to **Administrator** and choose **Create three invitation codes**. Every set includes **Participant**, **Administrator only**, and **Super user** (both roles). Each code can be reused for 30 days after issuance, unless an administrator revokes it. Use the participant code for multiple accounts in separate browser profiles or devices. A participant-only account should see an access message at `/admin`.
 5. Reload after sign-in to check the selected language and session. For a shared device, clear **Remember me on this device** at sign-in. To try password reset, request a reset link and open the link printed by the emulator on the PC.
 
 Run `npm.cmd run build` to check types and build the UI. While the emulators are running, run `npm.cmd run test:onboarding` to verify permissions and invitation behavior. Tests add fictional records to the emulators. Account and invitation data reset when the suite stops unless imported separately.
@@ -41,17 +41,19 @@ In **Administrator → Plan administration**, choose **Import 2027 Ephesians** t
 
 For a new season, enter its dates and titles in both languages, then add a plan. Set its cadence and choose **Generate cycle dates**. Short intervals at the end are shown in the date preview. Select the default Bible book, then open **Paste passage list**. Use one line per cycle, separate multiple passages in a cycle with semicolons, or paste a single comma-separated list. For example, `1:3; 1:4` assigns two passages to the same cycle, while a new line moves to the next cycle. Preview the mapping before applying. Existing assignments stay in place unless you explicitly choose to replace them.
 
-Edit individual cycle passages and dates as needed. **Save draft** keeps the schedule private to administrators. **Review and publish** shows the complete schedule before it becomes visible to participants. Publishing requires passages in every cycle and valid, ordered dates. Published schedules are read-only. **Archive season** keeps the schedule and its browser-saved check-ins available for review. The emulator test command also checks this schedule lifecycle and access rules.
+Edit individual cycle passages and dates as needed. **Save draft** keeps the schedule private to administrators. **Review and publish** shows the complete schedule before it becomes visible to participants. Publishing requires passages in every cycle and valid, ordered dates. Published schedules are read-only. **Archive season** keeps the schedule and its check-ins available for review. The emulator test command also checks this schedule lifecycle and access rules.
 
 ### Test pairing with a PC and phone
 
 1. Start the local emulators and run `npm.cmd run dev -- --host` on the PC. Open Vite’s **Network** URL on both devices, on the same trusted Wi-Fi. Two separate browser profiles on the PC also work.
-2. In the administrator view, publish a test schedule and create two participant invitations. Register a different fictional account on each device. Pick the same pairing group for both. Keep the administrator account in a separate browser profile if you want to test reassignment.
-3. On the PC, open a published plan and choose **Join this plan**. It shows **Waiting for a partner**. On the phone, join the same plan. Both accounts should show the other person’s display name and a pairing notification within a few seconds. Existing accounts can add or change a name under **Profile**.
-4. Check off an activity on one device. The other participant should see it under **Partner check-in** and can acknowledge it. A third participant in the same group stays pending until there is someone available. Joining a different plan or pairing group uses a separate waiting list.
+2. In the administrator view, publish a test schedule and create a set of invitation codes. Use the same participant code to register a different fictional account on each device. Pick the same pairing group for both. Keep the administrator account in a separate browser profile if you want to test reassignment.
+3. On the PC, choose **Join this plan** from **Plans you can join**. Each season shows its earliest unfinished plan, plus the next one if the first is underway and the next starts within 14 days. For cycle testing, use a plan with a cycle that includes today. The landing page shows the current cycle and that a partner is pending. On the phone, join the same plan. Both accounts should show the other person’s display name in the cycle details and a pairing notification within a few seconds.
+4. Check off all three activities on one device. The other participant gets a completion notification and can open **Review partner check-in**, see shared photos and recordings, and acknowledge the completed check-in. A third participant in the same group stays pending until there is someone available. Joining a different plan or pairing group uses a separate waiting list.
 5. In **Administrator → Prayer partner management**, choose a plan, select two participants by display name, review who will return to the waiting list, and confirm. Codes distinguish duplicate or missing names. Former partners keep their own check-ins. Newly assigned partners see completion after it is shared in their current pairing. Earlier browser-only progress is carried into the account when its owner first updates or shares it.
 
 The current profile only records the Brothers or Sisters pairing group. Matching prefers someone the participant has not been paired with earlier in the season. Matching across small groups can be added once that information is collected. No contact details or prayer requests appear in the partner view or notifications.
+
+The participant overview shows **All outstanding**, **Submitted**, **Partner submitted**, **Partner checked me in**, or **Both checked in**, and links to the next action. Use **Past cycles** to revisit an earlier check-in.
 
 ### Review completion reports and preview Scripture text
 
@@ -67,7 +69,9 @@ On the other device, look for the notification or open the same cycle. Confirm, 
 
 ### Message and share a memorization check-in
 
-With paired test accounts, open the same published cycle and expand **Private partner chat**. Send a text message; the partner should receive an in-app inbox item and see it in the conversation. To share a photo, use the camera or choose a fictional test image. To share audio, hold the recording button or select a test audio file. Open the attachment from the other account. The sender can choose **Delete for both**; the item and its stored file are removed for both accounts. Use only synthetic test content.
+With paired test accounts, open the same published cycle. Under **Share your memorization**, take a photo or tap or hold **Record audio**. You can also choose an existing test file. Review the preview and then send it. Open **Private partner chat** to view a shared item or send a text message. The partner gets an inbox item, and the sender can use **Delete for both** in the chat to remove the item and its stored file. Use only synthetic test content.
+
+When you check off all three activities, your partner gets a completion notification. From the notification, choose **Review partner check-in** to see the activities and any shared photos or recordings together. After reviewing, choose **Acknowledge check-in**. Acknowledgment confirms you reviewed your partner’s check-in. Each person still records their own activities.
 
 When an administrator reassigns a participant, the former pair can read its old conversation for 30 days, but cannot send new messages or attachments. The replacement partner cannot open the former thread. After the 30-day window, the local cleanup task deletes messages and media. A participant with an admin role does not gain access through that role. Phone camera and live microphone access requires trusted HTTPS; selecting an existing file works in the local HTTP preview.
 
@@ -86,5 +90,7 @@ The first start downloads the emulator binaries. Open the dashboard at <http://1
 The [first build increment](docs/build-plan.md#first-iteration-handoff) is a local React, TypeScript, and Vite prototype with bilingual navigation, sample plan cycles, and completion-only check-ins.
 
 ## Volunteer workflow
+
+See the [release preparation guide](docs/staging-pilot.md) for the local HTTPS phone preview and the two-person pilot script. The [build plan](docs/build-plan.md#remaining-work) tracks pilot requirements and later features.
 
 Use a branch and pull request for each change. Describe what changed and how you verified it. For interface changes, check both languages and a phone-sized viewport. Confirm Firebase setup changes with the maintainers who operate the hosted environment.

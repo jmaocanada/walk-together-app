@@ -4,7 +4,7 @@ import {
   sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, type User,
 } from 'firebase/auth';
 import { accountMessages, type AccountText } from './account-messages';
-import { auth, checkInvitation, getAccount, issueInvite, redeemInvite, register, revokeInvite, updateDisplayName, type Account, type InviteType } from './firebase';
+import { auth, checkInvitation, getAccount, issueInvite, redeemInvite, register, revokeInvite, updateDisplayName, type Account, type InvitationSet } from './firebase';
 import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
@@ -225,21 +225,23 @@ function DisplayNameProfile({ account, locale, onSaved }: { account: Account; lo
 function AdminWorkspace({ locale }: { locale: Locale }) {
   const t = accountMessages[locale];
   const action = useAction(t);
-  const [issued, setIssued] = useState<{ code: string; expiresAt: number }>();
+  const [issued, setIssued] = useState<InvitationSet & { revoked: string[] }>();
   return (
     <div className="admin-workspace">
     <ProgramAdmin locale={locale} />
     <section className="card account-panel">
       <h2>{t.issue}</h2>
       <form onSubmit={(event) => {
-        const value = fields(event);
-        void action.run(async () => setIssued((await issueInvite({ type: value('type') as InviteType })).data));
+        event.preventDefault();
+        void action.run(async () => setIssued({ ...(await issueInvite()).data, revoked: [] }));
       }}>
-        <label>{t.invitationType}<select name="type"><option value="user">{t.participant}</option><option value="admin">{t.admin}</option><option value="both">{t.both}</option></select></label>
+        <p>{t.invitationHelp}</p>
         <button disabled={action.busy}>{t.issue}</button>
       </form>
       {issued && <div className="invite-result" role="status">
-        <strong>{t.generated}</strong><code>{issued.code}</code>
+        <strong>{t.generated}</strong>
+        {([['user', t.participant], ['admin', t.adminOnly], ['both', t.superUser]] as const).map(([type, label]) =>
+          <div key={type}><strong>{label}</strong> {issued.revoked.includes(issued.codes[type]) ? <span>{t.revoked}</span> : <code>{issued.codes[type]}</code>}</div>)}
         <small>{t.expires} {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(issued.expiresAt)}</small>
       </div>}
       <form onSubmit={(event) => {
@@ -247,7 +249,7 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
         void action.run(async () => {
           const code = value('revoke');
           await revokeInvite({ code });
-          if (code.trim().toUpperCase() === issued?.code) setIssued(undefined);
+          setIssued((current) => current && { ...current, revoked: [...current.revoked, code.trim().toUpperCase()] });
           action.setNotice('revoked');
         });
       }}>

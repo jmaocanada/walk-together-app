@@ -4,7 +4,7 @@ Status: draft for iterative review. This specification uses the [pastoral vision
 
 ## Purpose and interface
 
-Help church members memorize Scripture, build relationships, and pray for one another. The participant home shows the current assignment, the three check-in activities, partner or pending status, and unread activity. Plan history, profile settings, and the notification inbox remain easy to reach. Administrators get a separate workspace for setup and reporting. A dual-role account can switch between the two views.
+Help church members memorize Scripture, build relationships, and pray for one another. The participant overview highlights the current cycle status and next action. The cycle view contains the Scripture, activities, private sharing, and partner review. Plan history, profile settings, and notifications are available from the participant workspace. Administrators get a separate workspace for setup and reporting. An account with both roles can switch between the two views.
 
 Support English and Simplified Chinese on every screen, including sign-in. Use translation catalogs, localized dates, and a language switch that preserves the current task. Scripture translation is a separate setting from interface language. Use the supplied [open Bible artwork](Open%20Bible,%20Walking%20Together.png) as the proposed logo, with readable app text beside it. Design for phones first and support keyboard navigation, visible focus, and accessible form labels.
 
@@ -14,11 +14,11 @@ One Firebase Auth identity can hold the Participant role, the Administrator role
 
 | Invitation type | Access after redemption |
 | --- | --- |
-| User | Participant |
-| User + administrator | Participant and Administrator |
-| Administrator | Administrator |
+| Participant | Participant |
+| Administrator only | Administrator |
+| Super user | Participant and Administrator |
 
-Use three invitation **types**, with individual expiring, revocable codes as the proposed default. An authorized backend issues codes and redeems them after sign-in, granting only the roles embedded in the invitation. An existing membership can add roles with another invitation. Use hashed codes, rate limits, and a transaction that records redemption and grants membership together. An authenticated account without a redeemed invitation has access only to onboarding. Bootstrap the first administrator through a maintainer-controlled process.
+Each issuance creates three reusable invitation codes, one for each role combination. A code expires 30 days after issuance and can be revoked independently. More than one account can redeem the same code while it is valid. An authorized backend issues codes and grants only the roles embedded in a valid invitation after email verification. An existing membership can add roles with another invitation. Use hashed codes, rate limits, and a transaction that records each account’s redemption and grants membership together. An authenticated account without a redeemed invitation has access only to onboarding. Bootstrap the first administrator through a maintainer-controlled process.
 
 Offer email/password with verification and password reset, plus Google, Apple, and Microsoft. Keep linked sign-in providers under one account through an authenticated linking flow. During onboarding collect email, phone, preferred language, and a pairing group labeled **Brothers / 弟兄** or **Sisters / 姊妹**. Prefill provider email or phone when supplied and let the person confirm or complete the fields. A provider email may be an Apple relay address. If a phone number is supplied manually, treat it as an unverified contact number. Keep contact details private by default. Remember the signed-in identity through Firebase Auth persistence and remember the preferred locale on the device. Offer session-only sign-in for shared devices and clear the authenticated session on sign-out. [Firebase Auth persistence](https://firebase.google.com/docs/auth/web/auth-state-persistence), [Apple sign-in](https://firebase.google.com/docs/auth/web/apple), [Microsoft sign-in](https://firebase.google.com/docs/auth/web/microsoft-oauth)
 
@@ -32,9 +32,11 @@ Offer email/password with verification and password reset, plus Google, Apple, a
 
 Participants browse published seasons, select a plan, and join it. Season participation is derived from plan enrollment. Enroll and match within the same organization, plan, and Brothers or Sisters group. Use a trusted server operation to choose randomly among eligible unmatched people. For Ephesians, prefer a different partner from earlier plans and someone from a different small group when that information is available. If the eligible pool is empty, show **Partner pending / 等待配对** and try again on a compatible enrollment or an administrator action. Joining again must return the existing enrollment. A transaction prevents two concurrent joins from claiming the same person. Notify both participants once a pair is assigned.
 
+The participant landing page shows the earliest unfinished plan in each published season, even before it starts. Once that plan is underway, also show the next unfinished plan when it starts within 14 calendar days. Use the church calendar for the window and include the current plan on its end date. Show the cycle covering today for visible enrolled plans, including completion, acknowledgment, and next actions. People who enroll early see an upcoming plan until its cycles begin. Show a welcome message when there are no plans available on the overview. Keep previous cycles accessible from the overview and from their notifications.
+
 Administrators can override a match within the same pairing group, review who is affected, and record the effective change. Reassignment closes the former pairing for new activity and opens a new pairing. Preserve existing check-ins and isolate each pairing's history. Notify affected participants. Changes to pairing group or withdrawals must be handled explicitly so an active pairing is never silently reassigned.
 
-Each person can record writing Scripture from memory, reciting it together, and praying for one another. For Ephesians, encourage a roughly ten-minute call for recitation, a brief reflection, and prayer. Each participant controls their own completion. Their assigned partner can see progress and acknowledge it. Acknowledgment or a media upload alone does not complete the cycle. Show pending status and allow self check-ins while someone waits for a partner. Prayer requests are shared directly during the call.
+Each person can record writing Scripture from memory, reciting it together, and praying for one another. For Ephesians, encourage a roughly ten-minute call for recitation, a brief reflection, and prayer. Each participant controls their own completion. When all three activities are checked, the assigned partner receives a notification that opens the cycle review. That review shows the activity status and shared photos or recordings together, with an action to acknowledge the completed check-in after review. Uploading media does not mark an activity complete. Show pending status and allow self check-ins while someone waits for a partner. Prayer requests are shared directly during the call.
 
 ## Private partner communication and notifications
 

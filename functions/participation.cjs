@@ -26,6 +26,18 @@ function requirePublished(program) {
   if (program.status !== 'published') fail('failed-precondition', 'plan-read-only');
 }
 
+function planIsOpen(program, plan, today) {
+  return program.status === 'published' && today <= plan.end;
+}
+
+function visiblePlans(program, today) {
+  const [first, next] = program.plans.filter((plan) => planIsOpen(program, plan, today))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  if (!first) return [];
+  const cutoff = new Date(Date.parse(today) + 14 * 86_400_000).toISOString().slice(0, 10);
+  return first.start <= today && next && next.start <= cutoff ? [first.id, next.id] : [first.id];
+}
+
 module.exports = function participationEndpoints(db, organization, requireAdmin, verifiedUser, memberRef) {
   async function participant(request) {
     const { uid } = verifiedUser(request);
@@ -85,6 +97,31 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
   }
 
   return {
+    participantHome: onCall(async (request) => {
+      const { uid } = await participant(request);
+      const today = churchDay(Date.now());
+      const catalog = await organization.collection('programs').where('status', 'in', ['published', 'archived']).get();
+      const programs = catalog.docs.map((doc) => doc.data()).sort((first, second) => first.start.localeCompare(second.start));
+      const plans = programs.flatMap((program) => {
+        const visible = visiblePlans(program, today);
+        return program.plans.map((plan) => ({
+          program, plan, visible: visible.includes(plan.id),
+          ref: scopeFor({ programId: program.id, planId: plan.id }).enrollments.doc(uid),
+        }));
+      });
+      const enrollments = plans.length ? await db.getAll(...plans.map(({ ref }) => ref)) : [];
+      return {
+        today, programs,
+        plans: plans.map(({ program, plan, visible }, index) => {
+          const enrollment = enrollments[index].data();
+          return {
+            programId: program.id, planId: plan.id, enrolled: Boolean(enrollment),
+            open: planIsOpen(program, plan, today), visible,
+            active: Boolean(enrollment && !(Number.isFinite(enrollment.withdrawnAt) && churchDay(enrollment.withdrawnAt) <= today)),
+          };
+        }),
+      };
+    }),
     joinPlan: onCall(async (request) => {
       const { uid, group } = await participant(request);
       const scope = scopeFor(request.data);
@@ -92,10 +129,11 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
       const pair = scope.pairs.doc();
       const lock = scope.scope.collection('matching').doc(group);
       return db.runTransaction(async (transaction) => {
-        const { program } = await readPlan(transaction, scope);
+        const { program, plan } = await readPlan(transaction, scope);
         requirePublished(program);
         const current = (await transaction.get(enrollment)).data();
         if (current?.pairId) return { joined: true };
+        if (!planIsOpen(program, plan, churchDay(Date.now()))) fail('failed-precondition', 'plan-not-open');
         if (current && current.group !== group) fail('failed-precondition', 'group-changed');
 
         // Serialize draws within each plan and group, including two joins into an empty queue.
@@ -199,8 +237,18 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         const done = Object.fromEntries(activities.map((item) => [item, previous ? previous.done[item] === true : prior.includes(item)]));
         const changed = (!share && done[activity] !== checked) || previous?.pairId !== pairId;
         if (!share) done[activity] = checked;
-        const next = { done, pairId, acknowledged: changed ? false : previous?.acknowledged === true, updatedAt: Date.now() };
+        const updatedAt = Date.now();
+        const next = { done, pairId, acknowledged: changed ? false : previous?.acknowledged === true, updatedAt };
         transaction.set(ref, next);
+        const wasComplete = previous?.pairId === pairId && activities.every((item) => previous?.done?.[item] === true);
+        const partner = person.data().partner;
+        if (pairId && partner && !wasComplete && activities.every((item) => done[item])) {
+          const noticeId = createHash('sha256').update(JSON.stringify(['check-in', scope.programId, scope.planId, pairId, cycle.id, uid])).digest('hex');
+          transaction.set(inbox(partner).doc(noticeId), {
+            kind: 'partner-check-in', programId: scope.programId, planId: scope.planId,
+            cycleId: cycle.id, threadId: pairId, createdAt: updatedAt, read: false,
+          });
+        }
         return checkInSummary(next, pairId);
       });
     }),
@@ -217,7 +265,7 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         if (current.pairId !== request.data.pairId) fail('aborted', 'pairing-changed');
         const ref = scope.enrollments.doc(current.partner).collection('checkIns').doc(cycle.id);
         const record = (await transaction.get(ref)).data();
-        if (record?.pairId !== current.pairId || !activities.some((activity) => record.done[activity])) {
+        if (record?.pairId !== current.pairId || !activities.every((activity) => record.done[activity] === true)) {
           fail('failed-precondition', 'check-in-unavailable');
         }
         transaction.update(ref, { acknowledged: true });

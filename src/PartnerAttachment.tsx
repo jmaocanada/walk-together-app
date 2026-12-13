@@ -36,16 +36,26 @@ function encode(blob: Blob) {
 
 type Preview = { kind: 'photo' | 'audio'; blob: Blob; url: string };
 
-export function PartnerAttachment({ locale, busy, onSend }: {
-  locale: Locale; busy: boolean; onSend: (kind: 'photo' | 'audio', mime: string, base64: string) => Promise<boolean>;
+export function PartnerAttachment({ locale, partnerName, onSend }: {
+  locale: Locale; partnerName: string | null;
+  onSend: (kind: 'photo' | 'audio', mime: string, base64: string) => Promise<void>;
 }) {
   const t = threadMessages[locale];
   const [preview, setPreview] = useState<Preview>();
-  const [error, setError] = useState<'fileError' | 'micError'>();
-  const [recording, setRecording] = useState(false);
+  const [error, setError] = useState<'fileError' | 'micError' | 'emptyRecording' | 'sendError'>();
+  const [startedAt, setStartedAt] = useState<number>();
+  const [seconds, setSeconds] = useState(0);
   const [processing, setProcessing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const held = useRef(false);
+  const recordingRequest = useRef(false);
+  const camera = useRef<HTMLInputElement>(null);
+  const photo = useRef<HTMLInputElement>(null);
+  const audio = useRef<HTMLInputElement>(null);
   const intent = useRef(0);
   const active = useRef(true);
   const canRecord = window.isSecureContext && typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof MediaRecorder !== 'undefined';
@@ -56,12 +66,18 @@ export function PartnerAttachment({ locale, busy, onSend }: {
       active.current = false;
       intent.current++;
       window.clearTimeout(timer.current);
+      window.clearTimeout(holdTimer.current);
       const current = recorder.current;
       if (current && current.state !== 'inactive') current.stop();
       current?.stream.getTracks().forEach((track) => track.stop());
     };
   }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  useEffect(() => {
+    if (startedAt === undefined) return;
+    const elapsed = window.setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 250);
+    return () => window.clearInterval(elapsed);
+  }, [startedAt]);
 
   function audioPreview(blob: Blob) {
     const mime = blob.type.split(';')[0];
@@ -73,6 +89,7 @@ export function PartnerAttachment({ locale, busy, onSend }: {
 
   async function choose(file: File, kind: 'photo' | 'audio') {
     setProcessing(true);
+    setSent(false);
     setError(undefined);
     try {
       if (kind === 'photo') {
@@ -90,8 +107,10 @@ export function PartnerAttachment({ locale, busy, onSend }: {
   }
 
   async function start() {
-    if (!canRecord || busy || processing || recorder.current?.state === 'recording') return;
+    if (!canRecord || sending || processing || recordingRequest.current || recorder.current) return;
+    recordingRequest.current = true;
     const request = ++intent.current;
+    setSent(false);
     setError(undefined);
     setProcessing(true);
     let stream: MediaStream | undefined;
@@ -102,58 +121,103 @@ export function PartnerAttachment({ locale, busy, onSend }: {
       const capture = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32_000 } : undefined);
       recorder.current = capture;
       const parts: Blob[] = [];
+      let captureFailed = false;
       capture.ondataavailable = (event) => { if (event.data.size) parts.push(event.data); };
-      capture.onerror = () => { if (active.current) setError('micError'); stop(); };
+      capture.onerror = () => {
+        captureFailed = true;
+        if (active.current) setError('micError');
+        stop();
+      };
       capture.onstop = () => {
+        recorder.current = null;
         capture.stream.getTracks().forEach((track) => track.stop());
         window.clearTimeout(timer.current);
         if (!active.current) return;
-        setRecording(false);
+        setStartedAt(undefined);
+        if (captureFailed) return;
+        if (!parts.length) { setError('emptyRecording'); return; }
         try { audioPreview(new Blob(parts, { type: capture.mimeType })); } catch { setError('fileError'); }
       };
       capture.start();
-      setRecording(true);
+      setSeconds(0);
+      setStartedAt(Date.now());
       timer.current = window.setTimeout(stop, 60_000);
     } catch {
+      recorder.current = null;
       stream?.getTracks().forEach((track) => track.stop());
       if (active.current) setError('micError');
-    } finally { if (active.current) setProcessing(false); }
+    } finally {
+      recordingRequest.current = false;
+      if (active.current) setProcessing(false);
+    }
   }
 
-  const disabled = busy || processing || recording;
-  return <div className="attachment-picker">
-    <div className="account-links">
-      {([['photo', t.photo, true], ['photo', t.uploadPhoto, false], ['audio', t.uploadAudio, false]] as const).map(([kind, label, camera]) => <label key={label}>
-        {label}<input type="file" disabled={disabled} accept={kind === 'photo' ? 'image/*' : 'audio/*'} capture={camera ? 'environment' : undefined}
-          onChange={(event) => {
-            const picked = event.target.files?.[0];
-            event.target.value = '';
-            if (picked) void choose(picked, kind);
-          }} />
-      </label>)}
-    </div>
-    {canRecord ? <div className="account-links">
-      <button type="button" className="secondary" disabled={busy}
-        onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); void start(); }}
-        onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>{t.hold}</button>
-      <button type="button" className="secondary" disabled={busy || processing} onClick={() => { if (recording) stop(); else void start(); }}>
-        {recording ? t.stop : t.start}
-      </button>
-      {recording && <p role="status">{t.recording}</p>}
-    </div> : <small>{t.secure}</small>}
-    {error && <p role="alert">{t[error]}</p>}
-    {preview && <div className="attachment-preview">
-      <strong>{t.preview}</strong>
-      {preview.kind === 'photo' ? <img src={preview.url} alt={t.photoTitle} /> : <audio src={preview.url} controls preload="none" />}
-      <div className="account-links">
-        <button type="button" disabled={disabled} onClick={async () => {
-          setProcessing(true);
-          try { if (await onSend(preview.kind, preview.blob.type, await encode(preview.blob))) setPreview(undefined); }
-          catch { setError('fileError'); }
-          finally { if (active.current) setProcessing(false); }
-        }}>{t.sendAttachment}</button>
-        <button type="button" className="secondary" disabled={disabled} onClick={() => setPreview(undefined)}>{t.removePreview}</button>
+  const recording = startedAt !== undefined;
+  const disabled = sending || processing || recording;
+  function endPress() {
+    window.clearTimeout(holdTimer.current);
+    if (held.current) stop();
+  }
+
+  return <section className="quick-share">
+    <h2>{t.shareTitle}</h2>
+    <p>{partnerName ? t.privateTo(partnerName) : t.privateToPartner}</p>
+    {([[camera, 'photo', true], [photo, 'photo', false], [audio, 'audio', false]] as const).map(([input, kind, capture], index) =>
+      <input key={index} hidden ref={input} type="file" disabled={disabled}
+        accept={kind === 'photo' ? 'image/*' : 'audio/*'} capture={capture ? 'environment' : undefined}
+        onChange={(event) => {
+          const picked = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (picked) void choose(picked, kind);
+        }} />)}
+    {preview ? <div className="attachment-preview">
+      <strong>{preview.kind === 'photo' ? t.previewPhoto : t.previewAudio}</strong>
+      {preview.kind === 'photo' ? <img src={preview.url} alt={t.photoTitle} /> : <audio src={preview.url} controls preload="metadata" />}
+      <div className="share-actions">
+        <button type="button" disabled={sending} onClick={async () => {
+          setSending(true);
+          setError(undefined);
+          try {
+            await onSend(preview.kind, preview.blob.type, await encode(preview.blob));
+            if (active.current) { setPreview(undefined); setSent(true); }
+          } catch { if (active.current) setError('sendError'); }
+          finally { if (active.current) setSending(false); }
+        }}>{sending ? t.sending : preview.kind === 'photo' ? t.sendPhoto : t.sendAudio}</button>
+        <button type="button" className="secondary" disabled={sending} onClick={() => {
+          setPreview(undefined);
+          setError(undefined);
+        }}>{t.removePreview}</button>
       </div>
-    </div>}
-  </div>;
+    </div> : <>
+      <div className="share-actions">
+        <button type="button" className="secondary" disabled={disabled} onClick={() => camera.current?.click()}>{t.photo}</button>
+        {canRecord && <button type="button" className="secondary share-record" aria-pressed={recording}
+          disabled={sending} aria-disabled={processing}
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            held.current = false;
+            if (recording || processing) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            holdTimer.current = window.setTimeout(() => { held.current = true; void start(); }, 350);
+          }}
+          onPointerUp={endPress} onPointerCancel={endPress} onLostPointerCapture={endPress}
+          onContextMenu={(event) => event.preventDefault()}
+          onClick={(event) => {
+            if (held.current && event.detail > 0) { held.current = false; return; }
+            if (processing) return;
+            if (recording) stop();
+            else void start();
+          }}>{recording ? t.stop : t.start}</button>}
+      </div>
+      {recording ? <p className="recording-status" role="status">{t.recording} <span aria-hidden="true">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span></p>
+        : <small>{canRecord ? t.holdHelp : t.secure}</small>}
+      <div className="share-files">
+        <button type="button" disabled={disabled} onClick={() => photo.current?.click()}>{t.uploadPhoto}</button>
+        <button type="button" disabled={disabled} onClick={() => audio.current?.click()}>{t.uploadAudio}</button>
+      </div>
+      {processing && <p role="status">{t.preparing}</p>}
+    </>}
+    {error && <p role="alert">{t[error]}</p>}
+    {sent && <p className="share-confirmation" role="status">{t.sent}</p>}
+  </section>;
 }

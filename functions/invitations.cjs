@@ -12,16 +12,24 @@ function inviteId(code) {
   return createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
 }
 
-async function createInvite(organization, type, issuedBy) {
+async function createInviteBatch(organization, issuedBy) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+  const issuedAt = Date.now();
+  const expiresAt = issuedAt + 30 * 86_400_000;
   for (let attempt = 0; attempt < 5; attempt++) {
-    const code = Array.from({ length: 7 }, () => alphabet[randomInt(alphabet.length)]).join('');
-    try {
-      await organization.collection('invites').doc(inviteId(code)).create({
-        roles: inviteRoles.get(type), issuedBy, expiresAt,
+    const codes = Object.fromEntries([...inviteRoles.keys()].map((type) => [
+      type, Array.from({ length: 7 }, () => alphabet[randomInt(alphabet.length)]).join(''),
+    ]));
+    if (new Set(Object.values(codes)).size !== inviteRoles.size) continue;
+    const batch = organization.firestore.batch();
+    for (const [type, roles] of inviteRoles) {
+      batch.create(organization.collection('invites').doc(inviteId(codes[type])), {
+        roles, issuedBy, issuedAt, expiresAt, reusable: true,
       });
-      return { code, expiresAt };
+    }
+    try {
+      await batch.commit();
+      return { codes, expiresAt };
     } catch (error) {
       if (error.code !== 6) throw error;
     }
@@ -29,4 +37,4 @@ async function createInvite(organization, type, issuedBy) {
   throw new Error('Could not allocate an invitation code.');
 }
 
-module.exports = { projectId, organizationId, inviteRoles, inviteId, createInvite };
+module.exports = { projectId, organizationId, inviteId, createInviteBatch };

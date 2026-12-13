@@ -125,6 +125,18 @@ module.exports = function partnerEndpoints(db, organization, verifiedUser, membe
         return { items: rows.filter((doc) => !doc.data().deletedAt).map((doc) => messageView(doc, uid)), cursor: page.size > 25 ? rows.at(-1).id : null };
       }, { readOnly: true });
     }),
+    listPartnerUploads: onCall(async (request) => {
+      const uid = await participant(request);
+      return db.runTransaction(async (transaction) => {
+        const scope = await access(transaction, request.data, uid);
+        const partner = scope.pairing.members.find((id) => id !== uid);
+        const uploads = await transaction.get(entryCollection(scope.pair, scope).where('author', '==', partner));
+        return uploads.docs.filter((doc) => {
+          const entry = doc.data();
+          return !entry.deletedAt && (entry.kind === 'photo' || entry.kind === 'audio');
+        }).map((doc) => messageView(doc, uid)).sort((first, second) => second.createdAt - first.createdAt);
+      }, { readOnly: true });
+    }),
     sendPartnerMessage: onCall(async (request) => {
       const uid = await participant(request);
       const data = request.data ?? {};
@@ -145,7 +157,7 @@ module.exports = function partnerEndpoints(db, organization, verifiedUser, membe
           const record = { author: uid, kind, createdAt, ...(body ? { mime: data.mime } : { text }) };
           transaction.create(ref, record);
           transaction.create(organization.collection('inboxes').doc(recipient).collection('items').doc(ref.id), {
-            kind: 'partner-message', programId: current.programId, planId: current.planId, cycleId: current.cycleId,
+            kind: body ? 'partner-upload' : 'partner-message', programId: current.programId, planId: current.planId, cycleId: current.cycleId,
             threadId: current.pair.id, createdAt, read: false,
           });
           return messageView({ id: ref.id, data: () => record }, uid);

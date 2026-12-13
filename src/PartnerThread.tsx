@@ -6,8 +6,8 @@ import { threadMessages } from './thread-messages';
 
 type CycleKey = { programId: string; planId: string; cycleId: string };
 
-function Message({ item, scope, locale, busy, onDelete }: {
-  item: PartnerMessage; scope: CycleKey & { pairId: string }; locale: Locale; busy: boolean; onDelete: () => void;
+export function PartnerMessageItem({ item, scope, locale, busy, onDelete }: {
+  item: PartnerMessage; scope: CycleKey & { pairId: string }; locale: Locale; busy?: boolean; onDelete?: () => void;
 }) {
   const t = threadMessages[locale];
   const [source, setSource] = useState<string>();
@@ -37,11 +37,11 @@ function Message({ item, scope, locale, busy, onDelete }: {
       finally { if (active.current) setLoading(false); }
     }}>{item.kind === 'photo' ? t.openPhoto : t.openAudio}</button>}
     {failed && <p role="alert">{t.messageError}</p>}
-    {item.mine && <button className="secondary" type="button" disabled={busy} onClick={onDelete}>{t.remove}</button>}
+    {item.mine && onDelete && <button className="secondary" type="button" disabled={busy} onClick={onDelete}>{t.remove}</button>}
   </li>;
 }
 
-function Conversation({ scope, thread, locale }: { scope: CycleKey; thread: PartnerThreadInfo; locale: Locale }) {
+function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thread: PartnerThreadInfo; locale: Locale; shared: number }) {
   const t = threadMessages[locale];
   const [messages, setMessages] = useState<PartnerMessage[]>([]);
   const [cursor, setCursor] = useState<string>();
@@ -76,7 +76,7 @@ function Conversation({ scope, thread, locale }: { scope: CycleKey; thread: Part
     void reload();
     const timer = window.setInterval(reload, 5500);
     return () => { mounted = false; window.clearInterval(timer); };
-  }, [programId, planId, cycleId, pairId, cursor, refresh]);
+  }, [programId, planId, cycleId, pairId, cursor, refresh, shared]);
 
   async function send(message: { kind: PartnerMessage['kind']; text?: string; base64?: string; mime?: string }) {
     setBusy(true);
@@ -92,7 +92,7 @@ function Conversation({ scope, thread, locale }: { scope: CycleKey; thread: Part
   return <>
     {thread.expiry !== null && <p>{t.readOnly} {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(thread.expiry)}.</p>}
     {messages.length === 0 && older !== undefined && <p>{t.empty}</p>}
-    <ul className="partner-messages">{[...messages].reverse().map((item) => <Message key={item.id} item={item} scope={{ ...scope, pairId }} locale={locale} busy={busy}
+    <ul className="partner-messages">{[...messages].reverse().map((item) => <PartnerMessageItem key={item.id} item={item} scope={{ ...scope, pairId }} locale={locale} busy={busy}
       onDelete={async () => {
         if (!window.confirm(t.confirm)) return;
         setBusy(true);
@@ -115,7 +115,6 @@ function Conversation({ scope, thread, locale }: { scope: CycleKey; thread: Part
         <label>{t.message}<textarea rows={3} maxLength={1000} placeholder={t.placeholder} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
         <button type="submit" disabled={busy || !draft.trim()}>{t.send}</button>
       </form>
-      <PartnerAttachment locale={locale} busy={busy} onSend={(kind, mime, base64) => send({ kind, mime, base64 })} />
     </>}
     {failed && <p role="alert">{t.messageError}</p>}
   </>;
@@ -128,6 +127,7 @@ export function PartnerThread({ programId, planId, cycleId, locale, activePair, 
   const [threads, setThreads] = useState<PartnerThreadInfo[]>([]);
   const [selected, setSelected] = useState('');
   const [open, setOpen] = useState(false);
+  const [shared, setShared] = useState(0);
   const summary = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -148,14 +148,21 @@ export function PartnerThread({ programId, planId, cycleId, locale, activePair, 
     if (focusRequest && target) { setSelected(target); setOpen(true); summary.current?.focus(); }
   }, [focusRequest, target]);
   const thread = threads.find((item) => item.id === selected) ?? threads[0];
+  const current = threads.find((item) => item.id === activePair && item.expiry === null);
   if (!thread) return null;
-  return <details className="private-thread" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary ref={summary}>{t.title}</summary>
-    {open && <>
-      <label>{t.choose}<select value={thread.id} onChange={(event) => setSelected(event.target.value)}>
-        {threads.map((item) => <option key={item.id} value={item.id}>{item.name ?? t.unnamed} · {item.expiry === null ? t.current : t.former}</option>)}
-      </select></label>
-      <Conversation key={thread.id} scope={{ programId, planId, cycleId }} thread={thread} locale={locale} />
-    </>}
-  </details>;
+  return <>
+    {current && <PartnerAttachment key={current.id} locale={locale} partnerName={current.name} onSend={async (kind, mime, base64) => {
+      await sendPartnerMessage({ programId, planId, cycleId, pairId: current.id, kind, mime, base64 });
+      setShared((count) => count + 1);
+    }} />}
+    <details className="private-thread" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary ref={summary}>{t.title}</summary>
+      {open && <>
+        {threads.length > 1 && <label>{t.choose}<select value={thread.id} onChange={(event) => setSelected(event.target.value)}>
+          {threads.map((item) => <option key={item.id} value={item.id}>{item.name ?? t.unnamed} · {item.expiry === null ? t.current : t.former}</option>)}
+        </select></label>}
+        <Conversation key={thread.id} scope={{ programId, planId, cycleId }} thread={thread} locale={locale} shared={shared} />
+      </>}
+    </details>
+  </>;
 }
