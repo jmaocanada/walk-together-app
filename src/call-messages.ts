@@ -1,0 +1,28 @@
+export const callMessages = {
+  en: {
+    title: 'Plan a prayer call', help: 'Suggest a time for a short call to recite Scripture and pray together.',
+    timing: 'Enter a time in your device’s time zone. The call must fall within this cycle in the church’s time zone.',
+    time: 'Proposed date and time', send: 'Send proposed time', propose: 'Suggest a time', proposeAnother: 'Suggest another time',
+    proposed: 'Time proposed', pendingYou: 'Waiting for your partner to respond.', pendingThem: 'Your partner suggested this time.',
+    accepted: 'Call confirmed', declined: 'Time declined', canceled: 'Call canceled', expired: 'The proposed time has passed.',
+    accept: 'Confirm this time', decline: 'Decline this time', cancel: 'Cancel this time', close: 'Close',
+    closedCycle: 'Scheduling is closed for this cycle.', invalidTime: 'Choose a future time within this cycle.',
+    changed: 'The call or pairing changed. Check the updated details and try again.', unavailable: 'Could not update the call. Try again.',
+    'call-proposed': 'Your partner suggested a prayer call time.', 'call-accepted': 'Your partner confirmed the prayer call.',
+    'call-declined': 'Your partner declined the suggested time.', 'call-canceled': 'Your partner canceled the call time.',
+    open: 'Open call details',
+  },
+  'zh-CN': {
+    title: '安排祷伴通话', help: '提议一个简短通话的时间，一起背诵经文、彼此代祷。',
+    timing: '请按设备所在时区输入时间。按教会时区计算，通话时间须在本周期内。',
+    time: '建议通话日期和时间', send: '发送建议时间', propose: '建议时间', proposeAnother: '另提时间',
+    proposed: '已建议时间', pendingYou: '正在等候祷伴回复。', pendingThem: '你的祷伴建议了此时间。',
+    accepted: '已确认通话', declined: '已婉拒此时间', canceled: '已取消通话', expired: '建议的时间已过。',
+    accept: '确认此时间', decline: '婉拒此时间', cancel: '取消此时间', close: '关闭',
+    closedCycle: '此周期已停止安排通话。', invalidTime: '请选择本周期内尚未到来的时间。',
+    changed: '通话或配对已变更。请核对最新信息后重试。', unavailable: '无法更新通话安排，请重试。',
+    'call-proposed': '你的祷伴建议了通话时间。', 'call-accepted': '你的祷伴已确认通话。',
+    'call-declined': '你的祷伴婉拒了建议时间。', 'call-canceled': '你的祷伴取消了通话时间。',
+    open: '查看通话详情',
+  },
+};

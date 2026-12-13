@@ -1,0 +1,26 @@
+export const threadMessages = {
+  en: {
+    title: 'Private partner chat', choose: 'Prayer partnership', current: 'Current pair', former: 'Past pair', unnamed: 'Prayer partner',
+    empty: 'No messages in this cycle yet.', readOnly: 'Read-only. Available until', sender: 'You', partner: 'Prayer partner',
+    message: 'Message', placeholder: 'Coordinate your call or encourage your partner.', send: 'Send message',
+    photo: 'Take photo', uploadPhoto: 'Choose photo', uploadAudio: 'Choose recording', photoTitle: 'Photo', audioTitle: 'Recording',
+    hold: 'Hold to record', start: 'Start recording', stop: 'Stop recording', recording: 'Recording…',
+    secure: 'Live recording needs HTTPS on a phone. You can choose an existing audio file here.', micError: 'Could not record. Check your microphone permission or choose an audio file.',
+    preview: 'Attachment preview', removePreview: 'Discard attachment', sendAttachment: 'Send attachment', openPhoto: 'View photo', openAudio: 'Load recording',
+    fileError: 'Choose a supported photo or audio file up to 3 MB after processing.', messageError: 'Could not complete that action. Refresh and try again.',
+    remove: 'Delete for both', confirm: 'Delete this item for both participants?', older: 'Older messages', newest: 'Back to latest',
+    notice: 'Your prayer partner shared an update.', open: 'Open partner chat',
+  },
+  'zh-CN': {
+    title: '祷伴私聊', choose: '祷伴关系', current: '当前祷伴', former: '过去的祷伴', unnamed: '祷伴',
+    empty: '本周期还没有消息。', readOnly: '仅可查看，有效期至', sender: '我', partner: '祷伴',
+    message: '消息', placeholder: '约定通话时间，或给祷伴一句鼓励。', send: '发送消息',
+    photo: '拍照', uploadPhoto: '选择照片', uploadAudio: '选择录音', photoTitle: '照片', audioTitle: '录音',
+    hold: '按住录音', start: '开始录音', stop: '停止录音', recording: '正在录音…',
+    secure: '手机上的实时录音需要 HTTPS。你仍可以在此选择已有录音。', micError: '无法录音。请检查麦克风权限，或选择已有录音。',
+    preview: '附件预览', removePreview: '舍弃附件', sendAttachment: '发送附件', openPhoto: '查看照片', openAudio: '加载录音',
+    fileError: '请选择支持的照片或录音。处理后大小不得超过 3 MB。', messageError: '未能完成操作，请刷新后重试。',
+    remove: '为双方删除', confirm: '确定为双方删除此内容？', older: '更早的消息', newest: '回到最新消息',
+    notice: '你的祷伴分享了新内容。', open: '打开祷伴私聊',
+  },
+};

@@ -1,3 +1,5 @@
+param([string]$ImportPath)
+
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
@@ -13,5 +15,20 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
 }
 
 $env:FIREBASE_EMULATORS_PATH = Join-Path (Get-Location).Path '.firebase/emulators'
-& .\node_modules\.bin\firebase.cmd emulators:start --only auth,firestore,functions --project demo-walk-together
-exit $LASTEXITCODE
+$options = @('emulators:start', '--only', 'auth,firestore,functions,storage', '--project', 'demo-walk-together')
+if ($ImportPath) { $options += @('--import', $ImportPath) }
+$cleanup = Start-Job -ArgumentList (Get-Location).Path -ScriptBlock {
+    param($directory)
+    Set-Location -LiteralPath $directory
+    while ($true) {
+        node functions/cleanup-partner-content.cjs
+        Start-Sleep -Seconds 300
+    }
+}
+try {
+    & .\node_modules\.bin\firebase.cmd @options
+    exit $LASTEXITCODE
+} finally {
+    Stop-Job -Job $cleanup
+    Remove-Job -Job $cleanup
+}

@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { acknowledgeCycle, getParticipation, joinPlan, pairInbox, readPairNotice, saveCycleCheckIn, type PairNotice, type Participation as State } from './firebase';
+import { acknowledgeCycle, getParticipation, joinPlan, pairInbox, readPairNotice, saveCycleCheckIn, updateCallPlan, type PairNotice, type Participation as State } from './firebase';
 import { activities, messages, type Activity } from './messages';
 import { pairingMessages } from './pairing-messages';
 import type { Locale } from './plan';
 import type { Cycle, Program, ProgramPlan } from './programs';
+import { PrayerCall } from './PrayerCall';
+import { callMessages } from './call-messages';
+import { PartnerThread } from './PartnerThread';
+import { threadMessages } from './thread-messages';
 
 type Titles = Pick<Program, 'id' | 'title' | 'plans'>;
 
-export function PairInbox({ locale, catalog }: { locale: Locale; catalog: Titles[] }) {
+export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog: Titles[]; onOpen: (notice: PairNotice) => void }) {
   const t = pairingMessages[locale];
+  const calls = callMessages[locale];
+  const chat = threadMessages[locale];
   const [notices, setNotices] = useState<PairNotice[]>([]);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,8 +43,9 @@ export function PairInbox({ locale, catalog }: { locale: Locale; catalog: Titles
       const program = catalog.find((item) => item.id === notice.programId);
       const plan = program?.plans.find((item) => item.id === notice.planId);
       return <li key={notice.id}>
-        <strong>{notice.kind === 'paired' ? t.pairedNotice : t.pendingNotice}</strong>
+        <strong>{notice.kind === 'paired' ? t.pairedNotice : notice.kind === 'pending' ? t.pendingNotice : notice.kind === 'partner-message' ? chat.notice : calls[notice.kind]}</strong>
         <small>{plan?.title[locale]} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(notice.createdAt)}</small>
+        {notice.cycleId && plan && <button type="button" className="secondary" onClick={() => onOpen(notice)}>{notice.kind === 'partner-message' ? chat.open : calls.open}</button>}
         {!notice.read && <button type="button" className="secondary" disabled={busy} onClick={async () => {
           setBusy(true);
           try {
@@ -52,14 +59,16 @@ export function PairInbox({ locale, catalog }: { locale: Locale; catalog: Titles
   </details>;
 }
 
-export function Participation({ locale, program, plan, cycle, prior }: {
-  locale: Locale; program: Program; plan: ProgramPlan; cycle: Cycle; prior: Activity[];
+export function Participation({ locale, program, plan, cycle, prior, callFocus, threadFocus }: {
+  locale: Locale; program: Program; plan: ProgramPlan; cycle: Cycle; prior: Activity[]; callFocus?: number; threadFocus?: { request: number; pairId?: string };
 }) {
   const t = pairingMessages[locale];
   const m = messages[locale];
+  const calls = callMessages[locale];
   const [state, setState] = useState<State>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [callError, setCallError] = useState<'invalidTime' | 'changed' | 'unavailable'>();
   const [optimistic, setOptimistic] = useState<{ activity: Activity; checked: boolean }>();
   const mutating = useRef(false);
   const latest = useRef(0);
@@ -119,6 +128,24 @@ export function Participation({ locale, program, plan, cycle, prior }: {
           {!archived && <button className="secondary" type="button" disabled={busy} onClick={() => void run(() => joinPlan(scope))}>{t.retryPair}</button>}
         </>}
       </div>}
+      {partner && pairId && <PrayerCall key={pairId} locale={locale} call={state.call} churchTimeZone={state.churchTimeZone}
+        open={state.callSchedulingOpen} busy={busy} error={callError ? calls[callError] : ''} focusRequest={callFocus}
+        onAction={async (action, startsAt) => {
+          let saved = false;
+          setCallError(undefined);
+          await run(async () => {
+            try {
+              await updateCallPlan({ ...scope, action, startsAt, pairId, revision: state.call?.revision ?? 0 });
+              saved = true;
+            } catch (failure) {
+              const detail = (failure as { message?: string }).message;
+              setCallError(detail === 'call-outside-cycle' ? 'invalidTime' : detail === 'call-changed' || detail === 'pairing-changed' ? 'changed' : 'unavailable');
+            }
+          });
+          return saved;
+        }} />}
+      <PartnerThread {...scope} locale={locale} activePair={pairId ?? null}
+        focusRequest={threadFocus?.request} focusPair={threadFocus?.pairId} />
       {(state.enrolled || prior.length > 0) && <>
         <h2>{t.checkIn}</h2>
         <div className="tasks">
