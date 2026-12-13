@@ -55,11 +55,11 @@ The current profile only records the Brothers or Sisters pairing group. Matching
 
 The participant overview shows **All outstanding**, **Submitted**, **Partner submitted**, **Partner checked me in**, or **Both checked in**, and links to the next action. Use **Past cycles** to revisit an earlier check-in.
 
-### Review completion reports and preview Scripture text
+### Review completion reports and read Scripture text
 
 Open **Administrator → Completion reports**. The latest published season is selected by default. Archived seasons are available in the selector. Expand a plan to see each cycle and use **Refresh report** after checking in on another device. To test completion totals today, publish a fictional schedule that includes today’s date and have two test accounts join and check in. The 2027 Ephesians cycles remain marked upcoming while their dates are in the future. Report dates use the demo church’s `America/Toronto` time zone. Cycle pairing counts reflect current assignments for the people eligible in that cycle. Season enrollment counts distinct people, while completion totals count eligible participant-cycles.
 
-On a published assignment, the **Scripture text** selector starts at **References only**. English and Simplified Chinese preview editions use clearly labeled fictional text for Ephesians 1:3 and 2:4–5 to demonstrate lookup and attribution. Other assignments keep their references visible. Approved Bible editions and a live text provider can be connected to the server lookup after distribution terms are confirmed.
+Open **View cycle** to read the assigned verses. The default **Bible translation** follows the interface language. Choose World English Bible, Simplified Chinese Union Version, or **References only**. In **Plan administration**, expand **Preview Scripture text** beside a cycle to read its current references, including in drafts. The Functions backend retrieves these public-domain editions from [GetBible](https://getbible.net/api/bible/) without an API key. The emulator host needs internet access, and the app keeps the references visible if text is unavailable. Confirm the preferred editions with the ministry lead before the church pilot.
 
 ### Schedule a prayer call
 

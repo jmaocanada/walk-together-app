@@ -4,6 +4,7 @@ import { archiveProgram, importEphesians, listPrograms, saveProgram } from './fi
 import type { Locale } from './plan';
 import { programMessages } from './program-messages';
 import { bookOptions, cycleDates, generateCycles, newPlan, newProgram, referenceLine, type Cadence, type Cycle, type Program, type ProgramPlan } from './programs';
+import { ScriptureText } from './ScriptureText';
 
 type T = (typeof programMessages)['en'];
 
@@ -75,6 +76,14 @@ function BulkAssign({ plan, locale, onApply }: { plan: ProgramPlan; locale: Loca
   </details>;
 }
 
+function CycleTextPreview({ cycle, locale }: { cycle: Cycle; locale: Locale }) {
+  const [open, setOpen] = useState(false);
+  return <details className="admin-scripture" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{programMessages[locale].versePreview}</summary>
+    {open && <ScriptureText references={cycle.references} locale={locale} />}
+  </details>;
+}
+
 function SchedulePreview({ program, locale }: { program: Program; locale: Locale }) {
   const t = programMessages[locale];
   return <div className="schedule-preview">
@@ -85,6 +94,7 @@ function SchedulePreview({ program, locale }: { program: Program; locale: Locale
       <ol>{plan.cycles.map((cycle) => <li key={cycle.id}>
         <span>{cycleDates(locale, cycle.start, cycle.end)} </span>
         {cycle.references.map((reference) => displayReference(reference, locale)).join('; ') || t.empty}
+        {cycle.references.length > 0 && <CycleTextPreview cycle={cycle} locale={locale} />}
       </li>)}</ol>
     </details>)}
   </div>;
@@ -245,6 +255,7 @@ export function ProgramAdmin({ locale }: { locale: Locale }) {
                           if (references) changeCycle({ ...cycle, references });
                         }} /></label>
                     {invalid && <small role="alert">{t.badReference}</small>}
+                    {!invalid && cycle.references.length > 0 && <CycleTextPreview cycle={cycle} locale={locale} />}
                     <details><summary>{t.editDates}</summary><div className="program-fields">
                       <label>{t.start}<input type="date" value={cycle.start} onChange={(event) => changeCycle({ ...cycle, start: event.target.value })} /></label>
                       <label>{t.end}<input type="date" value={cycle.end} onChange={(event) => changeCycle({ ...cycle, end: event.target.value })} /></label>

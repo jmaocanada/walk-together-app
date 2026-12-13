@@ -21,7 +21,7 @@ export function ProgramParticipant({ locale, earlierCheckIn }: {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [selection, setSelection] = useState<Selection>();
-  const [edition, setEdition] = useState<ScriptureEdition | ''>('');
+  const [edition, setEdition] = useState<ScriptureEdition | ''>();
   const [joining, setJoining] = useState<string>();
   const [joinError, setJoinError] = useState(false);
   const revision = useRef(0);
@@ -111,7 +111,8 @@ export function ProgramParticipant({ locale, earlierCheckIn }: {
         <section className="assignment" aria-label={t.scripture}>
           <h2>{t.scripture}</h2>
           <p>{cycleDates(locale, assignment.start, assignment.end)}</p>
-          <ScriptureText key={assignment.id} {...selected.scope} cycle={assignment} locale={locale} edition={edition} onEdition={setEdition} />
+          <ScriptureText key={assignment.id} scope={{ ...selected.scope, cycleId: assignment.id }} references={assignment.references}
+            locale={locale} edition={edition} onEdition={setEdition} />
         </section>
         <Participation key={`${planKey(selected.scope)}:${assignment.id}`} locale={locale} program={selected.program} plan={selected.plan} cycle={assignment}
           prior={earlierCheckIn(`${planKey(selected.scope)}:${assignment.id}`)} planOpen={selected.membership.open}

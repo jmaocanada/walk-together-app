@@ -205,5 +205,5 @@ exports.revokeInvite = onCall(async (request) => {
 Object.assign(exports, programEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));
 Object.assign(exports, participationEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));
 Object.assign(exports, reportEndpoints(db, organization, requireAdmin));
-Object.assign(exports, scriptureEndpoints(organization, verifiedUser, memberRef));
+Object.assign(exports, scriptureEndpoints(organization, verifiedUser, memberRef, requireAdmin));
 Object.assign(exports, partnerEndpoints(db, organization, verifiedUser, memberRef));

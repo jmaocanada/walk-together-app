@@ -76,8 +76,12 @@ export type SeasonReport = {
   today: string; timeZone: string; enrollment: EnrollmentTotals; completion: CompletionTotals;
   plans: Array<{ id: string; title: Record<Locale, string>; enrollment: EnrollmentTotals; completion: CompletionTotals; cycles: ReportCycle[] }>;
 };
-export type ScriptureEdition = 'preview-en' | 'preview-zh';
+export type ScriptureEdition = 'web' | 'cus';
+export type ScriptureLookup = {
+  attribution: string;
+  source: string;
+  passages: Array<{ book: string; passage: string; text: string | null }>;
+};
 export const completionReport = httpsCallable<{ programId: string }, SeasonReport>(functions, 'completionReport');
-export const cycleScripture = httpsCallable<CycleScope & { edition: ScriptureEdition }, {
-  attribution: string; passages: Array<{ book: string; passage: string; text: string | null }>;
-}>(functions, 'cycleScripture');
+export const cycleScripture = httpsCallable<CycleScope & { edition: ScriptureEdition }, ScriptureLookup>(functions, 'cycleScripture');
+export const previewScripture = httpsCallable<{ edition: ScriptureEdition; references: Array<{ book: string; passage: string }> }, ScriptureLookup>(functions, 'previewScripture');
