@@ -3,13 +3,14 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import type { Locale } from './plan';
 import type { Program } from './programs';
+import type { Activity } from './messages';
 
 export type InviteType = 'user' | 'admin' | 'both';
 type Role = 'participant' | 'admin';
 export type Group = 'brothers' | 'sisters';
 export type Account = {
   roles: Role[];
-  profile: { email: string; phone: string; group: Group; locale: Locale };
+  profile: { email: string; phone: string; group: Group; locale: Locale; displayName?: string };
 };
 
 const app = initializeApp({ projectId: 'demo-walk-together', apiKey: 'demo-walk-together' });
@@ -22,10 +23,29 @@ connectFunctionsEmulator(functions, window.location.hostname, port);
 export const getAccount = httpsCallable<void, { account: Account | null; hasInvitation: boolean }>(functions, 'getAccount');
 export const checkInvitation = httpsCallable<{ code: string }, { valid: boolean }>(functions, 'checkInvitation');
 export const register = httpsCallable<{ code: string; email: string; password: string }, { created: boolean }>(functions, 'register');
-export const redeemInvite = httpsCallable<{ code: string; phone?: string; group?: string; locale?: Locale }, Account>(functions, 'redeemInvite');
+export const redeemInvite = httpsCallable<{ code: string; phone?: string; group?: string; locale?: Locale; displayName?: string }, Account>(functions, 'redeemInvite');
+export const updateDisplayName = httpsCallable<{ displayName: string }, { displayName: string }>(functions, 'updateDisplayName');
 export const issueInvite = httpsCallable<{ type: InviteType }, { code: string; expiresAt: number }>(functions, 'issueInvite');
 export const revokeInvite = httpsCallable<{ code: string }, { revoked: boolean }>(functions, 'revokeInvite');
 export const listPrograms = httpsCallable<{ admin?: boolean }, Program[]>(functions, 'listPrograms');
 export const importEphesians = httpsCallable<void, Program>(functions, 'importEphesians');
 export const saveProgram = httpsCallable<Program & { publish: boolean }, Program>(functions, 'saveProgram');
 export const archiveProgram = httpsCallable<{ id: string }, Program>(functions, 'archiveProgram');
+
+export type PlanScope = { programId: string; planId: string };
+type CycleScope = PlanScope & { cycleId: string };
+export type CheckInRecord = { done: Activity[]; shared: boolean; acknowledged: boolean };
+export type Participation = {
+  enrolled: boolean; archived: boolean; memberCode: string; pairId: string | null;
+  own: CheckInRecord | null; partner: { displayName: string | null; checkIn: CheckInRecord } | null;
+};
+export type RosterEntry = { id: string; code: string; group: Group; pairId: string | null; partnerCode: string | null };
+export type PairNotice = { id: string; kind: 'paired' | 'pending'; programId: string; planId: string; createdAt: number; read: boolean };
+export const joinPlan = httpsCallable<PlanScope, { joined: boolean }>(functions, 'joinPlan');
+export const getParticipation = httpsCallable<CycleScope, Participation>(functions, 'getParticipation');
+export const saveCycleCheckIn = httpsCallable<CycleScope & { activity?: Activity; checked?: boolean; prior: Activity[]; pairId: string | null }, CheckInRecord>(functions, 'saveCycleCheckIn');
+export const acknowledgeCycle = httpsCallable<CycleScope & { pairId: string }, { acknowledged: boolean }>(functions, 'acknowledgeCycle');
+export const pairingRoster = httpsCallable<PlanScope, RosterEntry[]>(functions, 'pairingRoster');
+export const reassignPair = httpsCallable<PlanScope & { first: string; second: string; firstPair: string | null; secondPair: string | null }, { assigned: boolean }>(functions, 'reassignPair');
+export const pairInbox = httpsCallable<void, PairNotice[]>(functions, 'pairInbox');
+export const readPairNotice = httpsCallable<{ id: string }, { read: boolean }>(functions, 'readPairNotice');

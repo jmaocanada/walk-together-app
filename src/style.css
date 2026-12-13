@@ -94,10 +94,24 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .schedule-preview details { margin-top: .85rem; }
 .schedule-preview ol { padding-inline-start: 1.5rem; }
 .schedule-preview li, .paste-results li { padding-block: .15rem; }
+.pairing-admin, .participation, .pairing-inbox { width: 100%; max-width: none; }
+.pairing-admin > button, .pairing-inbox button { margin-block: .6rem; }
+.pairing-inbox { margin-bottom: 1rem; }
+.display-name-profile { margin-bottom: 1rem; }
+.display-name-profile summary { cursor: pointer; }
+.pairing-inbox summary { cursor: pointer; font-weight: 650; }
+.pairing-inbox summary span { font-weight: 400; margin-inline-start: .4rem; }
+.pairing-admin ul, .pairing-inbox ul, .partner-progress ul { padding-inline-start: 1.25rem; }
+.participation > button, .pair-status button { margin-top: .55rem; }
+.pair-status, .partner-progress { display: grid; gap: .45rem; margin-block: .75rem; }
+.pair-status { border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
+.partner-progress { border-top: 1px solid var(--line); padding-top: .75rem; }
+.pairing-admin .account-links p { flex-basis: 100%; }
 
 @media (min-width: 52rem) {
   .admin-workspace { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .admin-workspace .program-admin { grid-column: 1; }
+  .admin-workspace .pairing-admin { grid-column: 1 / -1; }
 }
 
 @media (max-width: 43rem) {

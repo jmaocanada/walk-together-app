@@ -4,9 +4,10 @@ import {
   sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, type User,
 } from 'firebase/auth';
 import { accountMessages, type AccountText } from './account-messages';
-import { auth, checkInvitation, getAccount, issueInvite, redeemInvite, register, revokeInvite, type Account, type InviteType } from './firebase';
+import { auth, checkInvitation, getAccount, issueInvite, redeemInvite, register, revokeInvite, updateDisplayName, type Account, type InviteType } from './firebase';
 import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
+import { PairingAdmin } from './PairingAdmin';
 
 function message(error: unknown, t: AccountText) {
   const code = (error as { code?: string } | null)?.code;
@@ -16,6 +17,7 @@ function message(error: unknown, t: AccountText) {
     case 'invalid-invite': return t.invalidInvite;
     case 'unavailable-invite': return t.unavailableInvite;
     case 'invalid-profile': return t.invalidProfile;
+    case 'invalid-display-name': return t.invalidName;
     case 'admin-required': return t.access;
     case 'invalid-email': return t.invalidEmail;
     case 'invalid-password': return t.weakPassword;
@@ -169,7 +171,7 @@ function InviteForm({ user, locale, account, hasInvitation, onRedeemed, onLocale
     <form onSubmit={(event) => {
       const value = fields(event);
       void action.run(async () => {
-        const result = await redeemInvite({ code: value('code'), phone: value('phone'), group: value('group'), locale });
+        const result = await redeemInvite({ code: value('code'), displayName: value('displayName'), phone: value('phone'), group: value('group'), locale });
         onRedeemed(result.data);
         action.setNotice('redeemed');
       });
@@ -178,6 +180,8 @@ function InviteForm({ user, locale, account, hasInvitation, onRedeemed, onLocale
         : <label>{t.code}<CodeInput name="code" /></label>}
       {!account && <>
         <label>{t.email}<input type="email" value={user.email ?? ''} readOnly /></label>
+        <label>{t.displayName}<input name="displayName" autoComplete="name" required maxLength={60} aria-describedby="onboarding-name-help" /></label>
+        <small id="onboarding-name-help">{t.displayNameHelp}</small>
         <label>{t.phone}<input name="phone" type="tel" required autoComplete="tel" maxLength={32} aria-describedby="phone-help" /></label>
         <small id="phone-help">{t.phoneHelp}</small>
         <label>{t.group}<select name="group" defaultValue="" required>
@@ -192,6 +196,29 @@ function InviteForm({ user, locale, account, hasInvitation, onRedeemed, onLocale
       {action.feedback}
     </form>
   );
+}
+
+function DisplayNameProfile({ account, locale, onSaved }: { account: Account; locale: Locale; onSaved: (name: string) => void }) {
+  const t = accountMessages[locale];
+  const action = useAction(t);
+  const missingName = !account.profile.displayName;
+  const [open, setOpen] = useState(missingName);
+  return <details className="card account-panel display-name-profile" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{missingName ? t.displayName : t.profile}</summary>
+    <form onSubmit={(event) => {
+      const displayName = fields(event)('displayName');
+      void action.run(async () => {
+        const { data } = await updateDisplayName({ displayName });
+        onSaved(data.displayName);
+        action.setNotice('nameSaved');
+      });
+    }}>
+      <label>{t.displayName}<input name="displayName" autoComplete="name" defaultValue={account.profile.displayName} required maxLength={60} /></label>
+      <small>{t.displayNameHelp}</small>
+      <button disabled={action.busy}>{t.saveName}</button>
+      {action.feedback}
+    </form>
+  </details>;
 }
 
 function AdminWorkspace({ locale }: { locale: Locale }) {
@@ -228,6 +255,7 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
       </form>
       {action.feedback}
     </section>
+    <PairingAdmin locale={locale} />
     </div>
   );
 }
@@ -268,6 +296,8 @@ function MemberArea({ user, locale, onLocale, onPreferred, children }: AccountPr
       {isParticipant && <a href="/" aria-current={!showWorkspace ? 'page' : undefined}>{t.participant}</a>}
       {isAdmin && <a href="/admin" aria-current={showWorkspace ? 'page' : undefined}>{t.admin}</a>}
     </nav>
+    <DisplayNameProfile account={account} locale={locale}
+      onSaved={(displayName) => setAccount({ ...account, profile: { ...account.profile, displayName } })} />
     {showWorkspace
       ? isAdmin ? <><h1>{t.workspace}</h1><AdminWorkspace locale={locale} /></> : <p role="alert" className="card account-panel">{t.access}</p>
       : children(user.uid)}

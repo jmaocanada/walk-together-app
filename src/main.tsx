@@ -103,7 +103,10 @@ function App() {
       <main>
         <Accounts locale={locale} onLocale={chooseLocale} onPreferred={loadPreferred}>
           {(uid) => <ProgramParticipant key={uid} locale={locale} sample={<Participant uid={uid} locale={locale} />}
-            checkIn={(id, cadence) => <CheckIn key={id} assignmentId={id} locale={locale} uid={uid} cadence={cadence} />} />}
+            earlierCheckIn={(id) => {
+              const stored = read(`walk-together:check-in:${uid}:${id}`)?.split(',') ?? [];
+              return activities.filter((activity) => stored.includes(activity));
+            }} />}
         </Accounts>
       </main>
     </>

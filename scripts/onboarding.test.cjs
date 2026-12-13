@@ -11,8 +11,9 @@ const { projectId, organizationId, createInvite, inviteId } = require('../functi
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
 const app = initializeApp({ projectId });
-const church = getFirestore(app).collection('organizations').doc(organizationId);
-const profile = { phone: '+14165550101', group: 'sisters', locale: 'zh-CN' };
+const db = getFirestore(app);
+const church = db.collection('organizations').doc(organizationId);
+const profile = { phone: '+14165550101', group: 'sisters', locale: 'zh-CN', displayName: 'Fictional Participant' };
 
 async function post(url, data, token) {
   const headers = { 'Content-Type': 'application/json' };
@@ -34,7 +35,7 @@ async function fixture(emailVerified = true) {
   return { uid, token: idToken, email };
 }
 
-test('verified invitations grant only the intended roles and keep profiles private', { timeout: 120_000 }, async () => {
+test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180_000 }, async () => {
   try {
     const [admin, participant, outsider, adminOnly, unverified] = await Promise.all([fixture(), fixture(), fixture(), fixture(), fixture(false)]);
     assert.equal((await call('getAccount', {})).error?.status, 'UNAUTHENTICATED');
@@ -102,10 +103,89 @@ test('verified invitations grant only the intended roles and keep profiles priva
         assert.equal((await fetch(`${path}/${suffix}`, { method: 'PATCH', headers, body: '{"fields":{}}' })).status, 403);
       }
     }
+    await checkParticipation(admin, adminOnly);
   } finally {
     await deleteApp(app);
   }
 });
+
+async function checkParticipation(admin, adminOnly) {
+  const participants = await Promise.all([fixture(), fixture(), fixture(), fixture()]);
+  const [a, b, c, brother] = participants;
+  for (const [index, person] of participants.entries()) {
+    const invite = await createInvite(church, 'user', 'test-pairing');
+    const group = person === brother ? 'brothers' : 'sisters';
+    assert.deepEqual((await call('redeemInvite', { ...profile, group, displayName: `Test Person ${index + 1}`, code: invite.code }, person.token)).result?.roles, ['participant']);
+  }
+  const programId = randomUUID();
+  const planId = 'pairing-plan';
+  const cycleId = 'pairing-cycle';
+  const secondPlan = 'second-plan';
+  const scope = { programId, planId, cycleId };
+  const title = { en: 'Pairing test', 'zh-CN': '配对测试' };
+  const dates = { start: '2027-01-03', end: '2027-01-09' };
+  const plan = { id: planId, title, ...dates, cadence: 'weekly', defaultBook: 'EPH', cycles: [{ id: cycleId, ...dates, references: [{ book: 'EPH', passage: '1:3' }] }] };
+  const program = { id: programId, revision: 0, publish: true, title, ...dates, plans: [plan, { ...plan, id: secondPlan, cycles: [{ ...plan.cycles[0], id: 'another-cycle' }] }] };
+  const ref = church.collection('programs').doc(programId);
+  const get = async (token, selected = scope) => (await call('getParticipation', selected, token)).result;
+  const join = (person, selected = scope) => call('joinPlan', selected, person.token);
+  const save = (person, pairId, activity, checked = true) => call('saveCycleCheckIn', { ...scope, activity, checked, pairId, prior: [] }, person.token);
+  const notices = async (person) => (await call('pairInbox', {}, person.token)).result.filter((item) => item.programId === programId);
+  try {
+    assert.equal((await call('saveProgram', program, admin.token)).result?.status, 'published');
+    assert.equal((await call('joinPlan', scope, adminOnly.token)).error?.message, 'participant-required');
+    assert.equal((await save(a, null, 'write')).error?.message, 'enrollment-required');
+    const two = await Promise.all([join(a), join(b)]);
+    assert(two.every((entry) => entry.result?.joined));
+    let [own, other] = await Promise.all([get(a.token), get(b.token)]);
+    assert(own.pairId);
+    assert.equal(own.pairId, other.pairId);
+    assert.equal(own.partner.displayName, 'Test Person 2');
+    assert.equal(other.partner.displayName, 'Test Person 1');
+    assert.deepEqual(Object.keys(own.partner).sort(), ['checkIn', 'displayName']);
+    assert.equal((await call('updateDisplayName', { displayName: '  ' }, b.token)).error?.message, 'invalid-display-name');
+    assert.deepEqual((await call('updateDisplayName', { displayName: '  林姊妹  ' }, b.token)).result, { displayName: '林姊妹' });
+    assert.equal((await get(a.token)).partner.displayName, '林姊妹');
+    assert.equal((await join(a)).result?.joined, true);
+    assert.equal((await notices(a)).length, 1);
+    assert.equal((await notices(b)).length, 1);
+    await Promise.all([join(c), join(brother)]);
+    assert.equal((await get(c.token)).partner, null);
+    assert.equal((await get(brother.token)).partner, null);
+    assert.equal((await call('acknowledgeCycle', { ...scope, pairId: own.pairId }, c.token)).error?.message, 'partner-required');
+
+    assert.deepEqual((await save(a, own.pairId, 'write')).result?.done, ['write']);
+    other = await get(b.token);
+    assert.deepEqual(other.partner.checkIn.done, ['write']);
+    assert.equal((await call('acknowledgeCycle', { ...scope, pairId: other.pairId }, b.token)).result?.acknowledged, true);
+    assert.equal((await get(a.token)).own.acknowledged, true);
+    assert.equal((await call('pairingRoster', scope, a.token)).error?.message, 'admin-required');
+    const pair = (first, second, firstPair, secondPair) => call('reassignPair', { ...scope, first, second, firstPair, secondPair }, admin.token);
+    assert.equal((await pair(a.uid, brother.uid, own.pairId, null)).error?.message, 'same-group-required');
+    assert.equal((await pair(a.uid, c.uid, null, null)).error?.message, 'pairing-changed');
+    assert.equal((await pair(a.uid, c.uid, own.pairId, null)).result?.assigned, true);
+    assert.equal((await get(b.token)).partner, null);
+    assert.equal((await notices(b)).filter((item) => item.kind === 'pending').length, 1);
+    assert.equal((await notices(c)).filter((item) => item.kind === 'paired').length, 1);
+    assert.deepEqual((await get(c.token)).partner.checkIn.done, []);
+    assert.deepEqual((await get(a.token)).own.done, ['write']);
+    assert.equal((await save(a, own.pairId, 'pray')).error?.message, 'pairing-changed');
+    own = await get(a.token);
+    assert.deepEqual((await save(a, own.pairId, 'pray')).result?.done, ['write', 'pray']);
+    assert.deepEqual((await get(c.token)).partner.checkIn.done, ['write', 'pray']);
+    assert.equal((await call('readPairNotice', { id: (await notices(a))[0].id }, a.token)).result?.read, true);
+    assert.equal((await notices(a)).filter((item) => item.read).length, 1);
+    const elsewhere = { ...scope, planId: secondPlan, cycleId: 'another-cycle' };
+    assert.equal((await get(a.token, elsewhere)).enrolled, false);
+    assert.equal((await join(a, elsewhere)).result?.joined, true);
+    assert.equal((await get(a.token, elsewhere)).partner, null);
+    assert.equal((await call('archiveProgram', { id: programId }, admin.token)).result?.status, 'archived');
+    assert.deepEqual((await get(a.token)).own.done, ['write', 'pray']);
+    assert.equal((await save(a, own.pairId, 'recite')).error?.message, 'plan-read-only');
+  } finally {
+    await db.recursiveDelete(ref);
+  }
+}
 
 async function checkPrograms(admin, participant, outsider) {
   const { parseReferences } = await import('../functions/scripture.mjs');

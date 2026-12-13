@@ -5,6 +5,7 @@ const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { projectId, organizationId, inviteRoles, inviteId, createInvite } = require('./invitations.cjs');
 const programEndpoints = require('./programs.cjs');
+const participationEndpoints = require('./participation.cjs');
 
 initializeApp({ projectId });
 const db = getFirestore();
@@ -118,14 +119,33 @@ exports.register = onCall(async (request) => {
   return { created: true };
 });
 
+function readDisplayName(value) {
+  const displayName = typeof value === 'string' ? value.trim().normalize('NFC') : '';
+  if (!displayName || displayName.length > 60 || /\p{Cc}/u.test(displayName)) {
+    throw new HttpsError('invalid-argument', 'invalid-display-name');
+  }
+  return displayName;
+}
+
 function readProfile(data, email) {
   const phone = typeof data.phone === 'string' ? data.phone.trim().replace(/[\s().-]/g, '') : '';
   if (!/^\+?[0-9]{7,15}$/.test(phone) || !['brothers', 'sisters'].includes(data.group)
     || !['en', 'zh-CN'].includes(data.locale)) {
     throw new HttpsError('invalid-argument', 'invalid-profile');
   }
-  return { email, phone, group: data.group, locale: data.locale };
+  return { email, phone, group: data.group, locale: data.locale, displayName: readDisplayName(data.displayName) };
 }
+
+exports.updateDisplayName = onCall(async (request) => {
+  const { uid } = verifiedUser(request);
+  const displayName = readDisplayName(request.data?.displayName);
+  const member = memberRef(uid);
+  await db.runTransaction(async (transaction) => {
+    if (!(await transaction.get(member)).exists) throw new HttpsError('permission-denied', 'membership-required');
+    transaction.update(member, { 'profile.displayName': displayName });
+  });
+  return { displayName };
+});
 
 exports.getAccount = onCall(async (request) => {
   const { uid } = verifiedUser(request);
@@ -194,3 +214,4 @@ exports.revokeInvite = onCall(async (request) => {
 });
 
 Object.assign(exports, programEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));
+Object.assign(exports, participationEndpoints(db, organization, requireAdmin, verifiedUser, memberRef));

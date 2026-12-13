@@ -3,10 +3,12 @@ import { displayReference } from '../functions/scripture.mjs';
 import { listPrograms } from './firebase';
 import type { Locale } from './plan';
 import { programMessages } from './program-messages';
-import { cycleDates, type Cadence, type Program } from './programs';
+import { cycleDates, type Program } from './programs';
+import { PairInbox, Participation } from './Participation';
+import type { Activity } from './messages';
 
-export function ProgramParticipant({ locale, sample, checkIn }: {
-  locale: Locale; sample: ReactNode; checkIn: (id: string, cadence: Cadence) => ReactNode;
+export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
+  locale: Locale; sample: ReactNode; earlierCheckIn: (id: string) => Activity[];
 }) {
   const t = programMessages[locale];
   const [catalog, setCatalog] = useState<Program[]>();
@@ -29,7 +31,9 @@ export function ProgramParticipant({ locale, sample, checkIn }: {
   const program = catalog.find((item) => item.id === programId) ?? catalog.find((item) => item.status === 'published') ?? catalog[0];
   const plan = program.plans.find((item) => item.id === planId) ?? program.plans[0];
   const assignment = plan.cycles.find((item) => item.id === cycleId) ?? plan.cycles[0];
+  const assignmentId = `${program.id}:${plan.id}:${assignment.id}`;
   return <>
+    <PairInbox locale={locale} catalog={catalog} />
     <div className="card account-panel participant-picker">
       <label>{t.seasons}<select value={programId === 'sample' ? 'sample' : program.id} onChange={(event) => {
         setProgramId(event.target.value);
@@ -56,7 +60,7 @@ export function ProgramParticipant({ locale, sample, checkIn }: {
           <ul>{assignment.references.map((reference, index) => <li key={index}>{displayReference(reference, locale)}</li>)}</ul>
           <p>{cycleDates(locale, assignment.start, assignment.end)}</p>
         </section>
-        {checkIn(`${program.id}:${plan.id}:${assignment.id}`, plan.cadence)}
+        <Participation key={assignmentId} locale={locale} program={program} plan={plan} cycle={assignment} prior={earlierCheckIn(assignmentId)} />
       </div>
     </>}
   </>;
