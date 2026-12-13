@@ -78,6 +78,23 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .admin-workspace { display: grid; gap: 1rem; align-items: start; }
 .admin-workspace > .account-panel, .participant-picker { width: 100%; max-width: none; }
 .participant-picker { margin-bottom: 1rem; }
+.participant-home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.home-section-heading { margin-bottom: .5rem; }
+.home-plan { display: grid; gap: .65rem; justify-items: start; align-content: start; width: 100%; max-width: none; }
+.home-plan h2 { font-size: clamp(1.22rem, 3.5vw, 1.55rem); margin-block: .18rem; }
+.home-plan > div:first-child p { color: var(--muted); }
+.participant-title + .home-plan { margin-bottom: 1rem; }
+.home-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cycle-state { display: inline-block; background: #ecebe0; border-radius: .5rem; padding: .38rem .65rem; }
+.cycle-state[data-state="partnerSubmitted"] { background: #f5e5b4; }
+.cycle-state[data-state="bothChecked"], .cycle-state[data-state="partnerChecked"], .cycle-state[data-state="submitted"] { background: #e1eddf; }
+.participant-cycle-nav { width: 100%; max-width: none; margin-bottom: 1rem; display: grid; justify-items: start; gap: .75rem; }
+.participant-cycle-nav h1 { margin: .2rem 0 0; }
+.participant-cycle-nav label { width: min(100%, 24rem); }
+.participant-cycle-nav + .weekly { margin-bottom: 1rem; }
+.cycle-history { width: 100%; max-width: none; }
+.cycle-history summary { cursor: pointer; font-weight: 650; }
+.cycle-history ul { display: grid; gap: .6rem; list-style: none; padding: 0; margin-bottom: 0; }
 .program-editor { padding: 0; border: 0; min-width: 0; margin: 1rem 0; }
 .program-editor legend { font-weight: 700; padding: 0; margin-bottom: .6rem; }
 .program-fields { display: grid; gap: .7rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -112,17 +129,31 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .partner-message img, .attachment-preview img { display: block; width: min(100%, 24rem); max-height: 24rem; object-fit: contain; border-radius: .4rem; }
 .partner-message audio, .attachment-preview audio { display: block; width: min(100%, 24rem); margin-block: .45rem; }
 .partner-message button { margin-top: .4rem; }
-.attachment-picker { margin-block: .65rem; }
-.attachment-picker input[type="file"] { max-width: min(100%, 18rem); font-size: .88rem; }
-.attachment-preview { display: grid; gap: .5rem; margin-top: .6rem; padding: .65rem; background: #f5f2e9; border-radius: .6rem; }
-.pairing-admin ul, .pairing-inbox ul, .partner-progress ul { padding-inline-start: 1.25rem; }
+.quick-share { display: grid; gap: .6rem; margin-block: .85rem; padding: clamp(.7rem, 2vw, 1rem); background: #edf2e9; border: 1px solid #bdcebf; border-radius: .8rem; }
+.quick-share > p { font-size: .9rem; }
+.share-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.share-actions button { min-height: 48px; padding-inline: .45rem; white-space: normal; }
+.share-record { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.account-panel .share-record[aria-pressed="true"] { color: #fffdf7; background: #852c20; border-color: #852c20; }
+.share-files { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.account-panel .share-files button { background: transparent; color: var(--green); border: 0; padding: .3rem .1rem; text-decoration: underline; text-underline-offset: .2em; }
+.attachment-preview { display: grid; gap: .6rem; padding: .65rem; background: #fffdf7; border-radius: .6rem; }
+.recording-status { color: #852c20; font-weight: 650; font-variant-numeric: tabular-nums; }
+.share-confirmation { color: var(--green); font-weight: 650; }
+.pairing-admin ul, .pairing-inbox ul, .partner-activities { padding-inline-start: 1.25rem; }
 .participation > button, .pair-status button { margin-top: .55rem; }
 .pair-status, .partner-progress { display: grid; gap: .45rem; margin-block: .75rem; }
 .pair-status { border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
 .prayer-call { border-bottom: 1px solid var(--line); margin-block: .75rem; padding-bottom: .65rem; }
 .prayer-call > p, .call-summary { margin-top: .5rem; }
 .call-summary { background: #e8efe5; border-radius: .5rem; padding: .65rem; }
-.partner-progress { border-top: 1px solid var(--line); padding-top: .75rem; }
+.partner-progress { padding: .9rem; border: 1px solid #bdcebf; border-radius: .8rem; background: #f3f6ef; }
+.partner-progress h2 { scroll-margin-top: 1rem; }
+.partner-progress h3 { margin: .45rem 0 0; font-size: 1rem; }
+.partner-review-status { font-weight: 600; }
+.partner-activities { margin: .1rem 0; }
+.partner-uploads { display: grid; gap: .5rem; margin: .2rem 0; padding: 0; list-style: none; }
+.partner-progress > button { justify-self: start; }
 .pairing-admin .account-links p { flex-basis: 100%; }
 .reports { width: 100%; max-width: none; min-width: 0; }
 .reports .account-links { align-items: end; }

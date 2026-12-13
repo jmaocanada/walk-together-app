@@ -7,7 +7,7 @@ const { initializeApp, deleteApp } = requireFunction('firebase-admin/app');
 const { getAuth } = requireFunction('firebase-admin/auth');
 const { getFirestore } = requireFunction('firebase-admin/firestore');
 const { getStorage } = requireFunction('firebase-admin/storage');
-const { projectId, organizationId, createInvite, inviteId } = require('../functions/invitations.cjs');
+const { projectId, organizationId, createInviteBatch, inviteId } = require('../functions/invitations.cjs');
 const { churchDay } = require('../functions/calendar.cjs');
 
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
@@ -46,11 +46,19 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
     assert.equal((await call('getAccount', {}, unverified.token)).error?.message, 'verify-email');
     assert.deepEqual((await call('getAccount', {}, outsider.token)).result, { account: null, hasInvitation: false });
 
-    const bootstrap = await createInvite(church, 'both', 'test-bootstrap');
-    assert.deepEqual((await redeem(bootstrap.code, admin.token)).result?.roles, ['participant', 'admin']);
-    const issue = async (type) => (await call('issueInvite', { type }, admin.token)).result.code;
-    const signupCode = await issue('user');
-    assert.match(signupCode, /^[A-Z0-9]{7}$/);
+    const bootstrap = await createInviteBatch(church, 'test-bootstrap');
+    assert.deepEqual((await redeem(bootstrap.codes.both, admin.token)).result?.roles, ['participant', 'admin']);
+    const issue = async () => (await call('issueInvite', {}, admin.token)).result;
+    const issued = await issue();
+    const signupCode = issued.codes.user;
+    assert.deepEqual(Object.keys(issued.codes).sort(), ['admin', 'both', 'user']);
+    assert.equal(new Set(Object.values(issued.codes)).size, 3);
+    for (const code of Object.values(issued.codes)) {
+      assert.match(code, /^[A-Z0-9]{7}$/);
+      const grant = (await church.collection('invites').doc(inviteId(code)).get()).data();
+      assert.equal(grant.expiresAt, issued.expiresAt);
+      assert.equal(grant.expiresAt - grant.issuedAt, 30 * 86_400_000);
+    }
     const email = `registration-${randomUUID()}@example.test`;
     const password = randomUUID();
     const unknownCode = signupCode.slice(0, 6);
@@ -61,44 +69,42 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
 
     const competingEmail = `registration-${randomUUID()}@example.test`;
     const registrations = await Promise.all([email, competingEmail].map((address) => call('register', { code: signupCode, email: address, password })));
-    assert.equal(registrations.filter((result) => result.result?.created).length, 1);
-    const winner = registrations[0].result?.created ? email : competingEmail;
-    const loser = winner === email ? competingEmail : email;
-    await assert.rejects(getAuth(app).getUserByEmail(loser), { code: 'auth/user-not-found' });
-    assert.equal((await call('checkInvitation', { code: signupCode })).error?.message, 'unavailable-invite');
-    assert.equal((await redeem(signupCode, outsider.token)).error?.message, 'unavailable-invite');
-    const registered = await getAuth(app).getUserByEmail(winner);
-    await getAuth(app).updateUser(registered.uid, { emailVerified: true });
-    const { idToken } = await post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo', {
-      email: winner, password, returnSecureToken: true,
-    });
-    assert.deepEqual((await call('getAccount', {}, idToken)).result, { account: null, hasInvitation: true });
-    assert.deepEqual((await call('redeemInvite', profile, idToken)).result?.roles, ['participant']);
+    assert(registrations.every((entry) => entry.result?.created === true));
+    for (const address of [email, competingEmail]) {
+      const registered = await getAuth(app).getUserByEmail(address);
+      await getAuth(app).updateUser(registered.uid, { emailVerified: true });
+      const { idToken } = await post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo', {
+        email: address, password, returnSecureToken: true,
+      });
+      assert.deepEqual((await call('getAccount', {}, idToken)).result, { account: null, hasInvitation: true });
+      assert.deepEqual((await call('redeemInvite', profile, idToken)).result?.roles, ['participant']);
+    }
+    assert.equal((await call('checkInvitation', { code: signupCode })).result?.valid, true);
 
-    const code = await issue('user');
+    const code = signupCode;
     const consumed = (await redeem(code, participant.token)).result;
     assert.deepEqual(consumed, { roles: ['participant'], profile: { ...profile, email: participant.email } });
     assert.deepEqual((await redeem(code, participant.token)).result, consumed);
-    assert.equal((await redeem(code, outsider.token)).error?.message, 'unavailable-invite');
-    assert.equal((await call('issueInvite', { type: 'admin' }, participant.token)).error?.message, 'admin-required');
+    assert.equal((await call('issueInvite', {}, participant.token)).error?.message, 'admin-required');
     assert.equal((await call('revokeInvite', { code }, participant.token)).error?.message, 'admin-required');
     await checkPrograms(admin, participant, outsider);
     await checkReports(admin, participant, outsider);
-    assert.deepEqual((await redeem(await issue('admin'), adminOnly.token)).result?.roles, ['admin']);
-    assert.deepEqual((await redeem(await issue('admin'), participant.token)).result?.roles, ['participant', 'admin']);
+    assert.deepEqual((await redeem(issued.codes.admin, adminOnly.token)).result?.roles, ['admin']);
+    assert.deepEqual((await redeem(issued.codes.admin, participant.token)).result?.roles, ['participant', 'admin']);
 
-    const revoked = await issue('user');
+    const revoked = code;
     assert.equal((await call('revokeInvite', { code: revoked }, admin.token)).result?.revoked, true);
     assert.equal((await redeem(revoked, outsider.token)).error?.message, 'unavailable-invite');
-    const expired = await issue('user');
-    await church.collection('invites').doc(inviteId(expired)).update({ expiresAt: 0 });
-    assert.equal((await redeem(expired, outsider.token)).error?.message, 'unavailable-invite');
 
-    const contested = await issue('user');
+    const fresh = await issue();
+    await church.collection('invites').doc(inviteId(fresh.codes.admin)).update({ expiresAt: 0 });
+    assert.equal((await redeem(fresh.codes.admin, outsider.token)).error?.message, 'unavailable-invite');
+    assert.equal((await call('checkInvitation', { code: fresh.codes.admin })).error?.message, 'unavailable-invite');
+
+    const contested = fresh.codes.user;
     const competitor = await fixture();
     const results = await Promise.all([redeem(contested, outsider.token), redeem(contested, competitor.token)]);
-    assert.equal(results.filter((item) => item.result?.roles.includes('participant')).length, 1);
-    assert.equal(results.filter((item) => item.error?.message === 'unavailable-invite').length, 1);
+    assert(results.every((item) => item.result?.roles.includes('participant')));
 
     const path = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/organizations/${organizationId}`;
     for (const token of [undefined, outsider.token, admin.token]) {
@@ -178,10 +184,10 @@ async function checkReports(admin, participant, outsider) {
 async function checkParticipation(admin, adminOnly) {
   const participants = await Promise.all([fixture(), fixture(), fixture(), fixture()]);
   const [a, b, c, brother] = participants;
+  const { codes } = await createInviteBatch(church, 'test-pairing');
   for (const [index, person] of participants.entries()) {
-    const invite = await createInvite(church, 'user', 'test-pairing');
     const group = person === brother ? 'brothers' : 'sisters';
-    assert.deepEqual((await call('redeemInvite', { ...profile, group, displayName: `Test Person ${index + 1}`, code: invite.code }, person.token)).result?.roles, ['participant']);
+    assert.deepEqual((await call('redeemInvite', { ...profile, group, displayName: `Test Person ${index + 1}`, code: codes.user }, person.token)).result?.roles, ['participant']);
   }
   const programId = randomUUID();
   const planId = 'pairing-plan';
@@ -192,7 +198,14 @@ async function checkParticipation(admin, adminOnly) {
   const callTime = Date.now() + 2 * 86_400_000;
   const dates = { start: churchDay(Date.now()), end: churchDay(callTime + 3 * 86_400_000) };
   const plan = { id: planId, title, ...dates, cadence: 'weekly', defaultBook: 'EPH', cycles: [{ id: cycleId, ...dates, references: [{ book: 'EPH', passage: '1:3' }] }] };
-  const program = { id: programId, revision: 0, publish: true, title, ...dates, plans: [plan, { ...plan, id: secondPlan, cycles: [{ ...plan.cycles[0], id: 'another-cycle' }] }] };
+  const future = { start: churchDay(callTime), end: dates.end };
+  const past = { start: churchDay(Date.now() - 7 * 86_400_000), end: churchDay(Date.now() - 86_400_000) };
+  const lastDay = { start: dates.start, end: dates.start };
+  const program = { id: programId, revision: 0, publish: true, title, ...dates, start: past.start, plans: [
+    plan, { ...plan, ...lastDay, id: secondPlan, cycles: [{ ...plan.cycles[0], ...lastDay, id: 'another-cycle' }] },
+    { ...plan, ...future, id: 'future-plan', cycles: [{ ...plan.cycles[0], ...future, id: 'future-cycle' }] },
+    { ...plan, ...past, id: 'past-plan', cycles: [{ ...plan.cycles[0], ...past, id: 'past-cycle' }] },
+  ] };
   const ref = church.collection('programs').doc(programId);
   const get = async (token, selected = scope) => (await call('getParticipation', selected, token)).result;
   const join = (person, selected = scope) => call('joinPlan', selected, person.token);
@@ -200,10 +213,20 @@ async function checkParticipation(admin, adminOnly) {
   const notices = async (person) => (await call('pairInbox', {}, person.token)).result.filter((item) => item.programId === programId);
   try {
     assert.equal((await call('saveProgram', program, admin.token)).result?.status, 'published');
+    const home = async (person) => (await call('participantHome', {}, person.token)).result?.plans.filter((item) => item.programId === programId);
+    const visible = await home(a);
+    assert.deepEqual(visible.map(({ enrolled, active, open }) => [enrolled, active, open]),
+      [[false, false, true], [false, false, true], [false, false, true], [false, false, false]]);
+    assert.deepEqual(visible.filter((item) => item.visible).map((item) => item.planId), [planId, secondPlan]);
+    assert.equal((await join(a, { ...scope, planId: 'future-plan' })).result?.joined, true);
+    assert.equal((await join(a, { ...scope, planId: 'past-plan' })).error?.message, 'plan-not-open');
+    assert.equal((await call('participantHome', {}, adminOnly.token)).error?.message, 'participant-required');
     assert.equal((await call('joinPlan', scope, adminOnly.token)).error?.message, 'participant-required');
     assert.equal((await save(a, null, 'write')).error?.message, 'enrollment-required');
     const two = await Promise.all([join(a), join(b)]);
     assert(two.every((entry) => entry.result?.joined));
+    assert.deepEqual((await home(a)).map(({ enrolled, active }) => [enrolled, active]),
+      [[true, true], [false, false], [true, true], [false, false]]);
     let [own, other] = await Promise.all([get(a.token), get(b.token)]);
     assert(own.pairId);
     assert.equal(own.pairId, other.pairId);
@@ -263,10 +286,17 @@ async function checkParticipation(admin, adminOnly) {
     assert.equal((await call('readPartnerMedia', { ...scope, pairId: own.pairId, id: sentPhoto.result.id }, c.token)).error?.message, 'partner-required');
     const loadedPhoto = await call('readPartnerMedia', { ...scope, pairId: own.pairId, id: sentPhoto.result.id }, a.token);
     assert.equal(loadedPhoto.result?.base64, photo.toString('base64'));
+    const uploadScope = { ...scope, pairId: own.pairId };
+    assert.deepEqual((await call('listPartnerUploads', uploadScope, a.token)).result?.map(({ id }) => id), [sentPhoto.result.id]);
+    assert.deepEqual((await call('listPartnerUploads', uploadScope, b.token)).result, []);
+    assert.equal((await call('listPartnerUploads', uploadScope, c.token)).error?.message, 'partner-required');
+    assert.equal((await call('listPartnerUploads', uploadScope, adminOnly.token)).error?.message, 'participant-required');
+    assert((await notices(a)).some((item) => item.kind === 'partner-upload' && item.threadId === own.pairId && !Object.hasOwn(item, 'mime')));
     assert.equal((await call('deletePartnerMessage', { ...scope, pairId: own.pairId, id: sentText.result.id }, b.token)).error?.message, 'sender-required');
     assert.equal((await call('deletePartnerMessage', { ...scope, pairId: own.pairId, id: sentPhoto.result.id }, b.token)).result?.removed, true);
     assert.equal((await object.exists())[0], false);
     assert.equal((await call('readPartnerMedia', { ...scope, pairId: own.pairId, id: sentPhoto.result.id }, a.token)).error?.message, 'media-unavailable');
+    assert.deepEqual((await call('listPartnerUploads', uploadScope, a.token)).result, []);
     assert((await notices(b)).some((item) => item.kind === 'partner-message' && item.threadId === own.pairId));
     const documentPath = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/organizations/${organizationId}/programs/${programId}/participation/${planId}/pairs/${own.pairId}/callPlans/${cycleId}`;
     for (const token of [undefined, a.token, c.token, adminOnly.token]) {
@@ -276,23 +306,37 @@ async function checkParticipation(admin, adminOnly) {
     assert.deepEqual((await save(a, own.pairId, 'write')).result?.done, ['write']);
     other = await get(b.token);
     assert.deepEqual(other.partner.checkIn.done, ['write']);
+    assert.equal((await call('acknowledgeCycle', { ...scope, pairId: other.pairId }, b.token)).error?.message, 'check-in-unavailable');
+    assert.equal((await notices(b)).filter((item) => item.kind === 'partner-check-in').length, 0);
+    await save(a, own.pairId, 'recite');
+    await save(a, own.pairId, 'pray');
+    await save(a, own.pairId, 'pray');
+    const completionNotices = (await notices(b)).filter((item) => item.kind === 'partner-check-in');
+    assert.equal(completionNotices.length, 1);
+    assert.equal(completionNotices[0].threadId, own.pairId);
+    assert.equal(completionNotices[0].cycleId, cycleId);
     assert.equal((await call('acknowledgeCycle', { ...scope, pairId: other.pairId }, b.token)).result?.acknowledged, true);
     assert.equal((await get(a.token)).own.acknowledged, true);
+    await save(a, own.pairId, 'recite', false);
+    await save(a, own.pairId, 'pray', false);
+    assert.equal((await get(a.token)).own.acknowledged, false);
     assert.equal((await call('pairingRoster', scope, a.token)).error?.message, 'admin-required');
     const pair = (first, second, firstPair, secondPair) => call('reassignPair', { ...scope, first, second, firstPair, secondPair }, admin.token);
     assert.equal((await pair(a.uid, brother.uid, own.pairId, null)).error?.message, 'same-group-required');
     assert.equal((await pair(a.uid, c.uid, null, null)).error?.message, 'pairing-changed');
     assert.equal((await pair(a.uid, c.uid, own.pairId, null)).result?.assigned, true);
     assert.equal((await listMessages(c, own.pairId)).error?.message, 'partner-required');
+    assert.equal((await call('listPartnerUploads', uploadScope, c.token)).error?.message, 'partner-required');
     const formerThreads = (await call('listPartnerThreads', scope, a.token)).result;
     const formerThread = formerThreads.find((item) => item.id === own.pairId);
-    assert(Math.abs(formerThread?.expiry - (Date.now() + 30 * 86_400_000)) < 5000);
+    const oldPair = ref.collection('participation').doc(planId).collection('pairs').doc(own.pairId);
+    const endedAt = (await oldPair.get()).get('endedAt');
+    assert.equal(formerThread?.expiry, endedAt + 30 * 86_400_000);
     assert.equal((await listMessages(a, own.pairId)).result?.items.length, 2);
     assert.equal((await sendMessage(a, 'text', { text: 'too late' }, own.pairId)).error?.message, 'partner-thread-read-only');
     assert.equal((await call('deletePartnerMessage', { ...scope, pairId: own.pairId, id: sentText.result.id }, a.token)).result?.removed, true);
     assert.equal((await listMessages(b, own.pairId)).result?.items.length, 1);
     const { sweepPartnerContent } = require('../functions/partner-retention.cjs');
-    const oldPair = ref.collection('participation').doc(planId).collection('pairs').doc(own.pairId);
     await oldPair.update({ endedAt: Date.now() - 31 * 86_400_000 });
     assert.equal((await listMessages(a, own.pairId)).error?.message, 'partner-content-expired');
     await sweepPartnerContent(db);
@@ -316,6 +360,8 @@ async function checkParticipation(admin, adminOnly) {
     assert.equal((await join(a, elsewhere)).result?.joined, true);
     assert.equal((await get(a.token, elsewhere)).partner, null);
     assert.equal((await call('archiveProgram', { id: programId }, admin.token)).result?.status, 'archived');
+    assert.equal((await home(a))[0].enrolled, true);
+    assert((await home(a)).every((item) => !item.open));
     assert.deepEqual((await get(a.token)).own.done, ['write', 'pray']);
     assert.equal((await save(a, own.pairId, 'recite')).error?.message, 'plan-read-only');
   } finally {

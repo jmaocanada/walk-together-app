@@ -1,81 +1,169 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { listPrograms, type ScriptureEdition } from './firebase';
+import { useEffect, useRef, useState } from 'react';
+import { CurrentCycleCard, type CycleDestination } from './CurrentCycleCard';
+import { joinPlan, participantHome, type PairNotice, type ParticipantSchedule, type PlanScope, type ScriptureEdition } from './firebase';
+import type { Activity } from './messages';
+import { pairingMessages } from './pairing-messages';
+import { participantMessages } from './participant-messages';
 import type { Locale } from './plan';
 import { programMessages } from './program-messages';
-import { cycleDates, type Program } from './programs';
+import { cycleDates } from './programs';
 import { PairInbox, Participation } from './Participation';
-import type { Activity } from './messages';
 import { ScriptureText } from './ScriptureText';
 
-export function ProgramParticipant({ locale, sample, earlierCheckIn }: {
-  locale: Locale; sample: ReactNode; earlierCheckIn: (id: string) => Activity[];
+type Selection = PlanScope & { cycleId: string; destination: CycleDestination; notice?: PairNotice; request: number };
+
+export function ProgramParticipant({ locale, earlierCheckIn }: {
+  locale: Locale; earlierCheckIn: (id: string) => Activity[];
 }) {
-  const t = programMessages[locale];
-  const [catalog, setCatalog] = useState<Program[]>();
+  const t = participantMessages[locale];
+  const p = programMessages[locale];
+  const [schedule, setSchedule] = useState<ParticipantSchedule>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [programId, setProgramId] = useState<string>();
-  const [planId, setPlanId] = useState('');
-  const [cycleId, setCycleId] = useState('');
-  const [callFocus, setCallFocus] = useState<{ id: string; request: number }>();
-  const [threadFocus, setThreadFocus] = useState<{ id: string; pairId?: string; request: number }>();
+  const [selection, setSelection] = useState<Selection>();
   const [edition, setEdition] = useState<ScriptureEdition | ''>('');
+  const [joining, setJoining] = useState<string>();
+  const [joinError, setJoinError] = useState(false);
+  const revision = useRef(0);
+  const focusRequest = useRef(0);
+  const pageTitle = useRef<HTMLHeadingElement>(null);
+  const pageRequest = selection && !selection.notice && selection.destination === 'cycle' ? selection.request : undefined;
+  useEffect(() => {
+    if (pageRequest || (!selection && focusRequest.current > 0)) pageTitle.current?.focus();
+  }, [pageRequest, selection]);
 
   useEffect(() => {
     let active = true;
-    listPrograms({}).then(({ data }) => { if (active) setCatalog(data); }).catch(() => { if (active) setError(true); });
-    return () => { active = false; };
-  }, [attempt]);
-  if (!catalog) return error ? <section className="card account-panel">
-    <p role="alert">{t.unavailable}</p><button type="button" onClick={() => { setError(false); setAttempt(attempt + 1); }}>{t.retry}</button>
-  </section> : <p role="status">{t.loading}</p>;
-  if (!catalog.length) return sample;
-
-  const program = catalog.find((item) => item.id === programId) ?? catalog.find((item) => item.status === 'published') ?? catalog[0];
-  const plan = program.plans.find((item) => item.id === planId) ?? program.plans[0];
-  const assignment = plan.cycles.find((item) => item.id === cycleId) ?? plan.cycles[0];
-  const assignmentId = `${program.id}:${plan.id}:${assignment.id}`;
-  return <>
-    <PairInbox locale={locale} catalog={catalog} onOpen={(notice) => {
-      setProgramId(notice.programId);
-      setPlanId(notice.planId);
-      setCycleId(notice.cycleId ?? '');
-      if (notice.cycleId) {
-        const id = `${notice.programId}:${notice.planId}:${notice.cycleId}`;
-        if (notice.kind === 'partner-message') setThreadFocus((previous) => ({ id, pairId: notice.threadId, request: (previous?.request ?? 0) + 1 }));
-        else setCallFocus((previous) => ({ id, request: (previous?.request ?? 0) + 1 }));
+    async function load() {
+      const version = ++revision.current;
+      try {
+        const { data } = await participantHome();
+        if (active && version === revision.current) { setSchedule(data); setError(false); }
+      } catch {
+        if (active && version === revision.current) setError(true);
       }
-    }} />
-    <div className="card account-panel participant-picker">
-      <label>{t.seasons}<select value={programId === 'sample' ? 'sample' : program.id} onChange={(event) => {
-        setProgramId(event.target.value);
-        setPlanId('');
-        setCycleId('');
-      }}>
-        {catalog.map((item) => <option key={item.id} value={item.id}>{item.title[locale]}{item.status === 'archived' ? ` · ${t.archived}` : ''}</option>)}
-        <option value="sample">{locale === 'en' ? 'Sample schedule' : '示例安排'}</option>
-      </select></label>
-    </div>
-    {programId === 'sample' ? sample : <>
-      <h1>{program.title[locale]}</h1>
-      <div className="card account-panel program-fields participant-picker">
-        <label>{t.plan}<select value={plan.id} onChange={(event) => { setPlanId(event.target.value); setCycleId(''); }}>
-          {program.plans.map((item) => <option key={item.id} value={item.id}>{item.title[locale]}</option>)}
-        </select></label>
-        <label>{t.cycle}<select value={assignment.id} onChange={(event) => setCycleId(event.target.value)}>
-          {plan.cycles.map((cycle, index) => <option key={cycle.id} value={cycle.id}>{t.unnamedCycle(index + 1)} · {cycleDates(locale, cycle.start, cycle.end)}</option>)}
+    }
+    void load();
+    const timer = window.setInterval(load, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [attempt]);
+
+  function open(scope: PlanScope, cycleId: string, destination: CycleDestination = 'cycle', notice?: PairNotice) {
+    setSelection({ ...scope, cycleId, destination, notice, request: ++focusRequest.current });
+  }
+
+  async function join(scope: PlanScope) {
+    setJoining(planKey(scope));
+    setJoinError(false);
+    try {
+      await joinPlan(scope);
+      ++revision.current;
+      setSchedule((current) => current && ({
+        ...current,
+        plans: current.plans.map((plan) => planKey(plan) === planKey(scope) ? { ...plan, enrolled: true, active: true } : plan),
+      }));
+    } catch {
+      setJoinError(true);
+    } finally {
+      setAttempt((count) => count + 1);
+      setJoining(undefined);
+    }
+  }
+
+  if (!schedule) return error ? <section className="card account-panel">
+    <p role="alert">{p.unavailable}</p><button type="button" onClick={() => { setError(false); setAttempt(attempt + 1); }}>{p.retry}</button>
+  </section> : <p role="status">{p.loading}</p>;
+
+  const { programs, today } = schedule;
+  const items = programs.flatMap((program) => program.plans.flatMap((plan) => {
+    const scope = { programId: program.id, planId: plan.id };
+    const membership = schedule.plans.find((row) => planKey(row) === planKey(scope));
+    return membership ? [{ scope, membership, program, plan }] : [];
+  }));
+  const enrolled = items.filter(({ membership }) => membership.active && membership.visible);
+  const current = enrolled.filter(({ plan }) => plan.start <= today);
+  const upcoming = enrolled.filter(({ plan }) => plan.start > today);
+  const available = items.filter(({ membership }) => !membership.enrolled && membership.visible);
+  const previous = items.flatMap((item) => {
+    if (!item.membership.enrolled) return [];
+    const cycles = item.plan.cycles.filter((cycle) => cycle.start <= today && (!item.membership.open || !item.membership.active || cycle.end < today));
+    return cycles.length ? [{ ...item, cycle: cycles.at(-1)! }] : [];
+  });
+  const selected = selection && items.find(({ scope }) => planKey(scope) === planKey(selection));
+  const assignment = selected?.plan.cycles.find((cycle) => cycle.id === selection?.cycleId);
+  const review = selection?.notice?.kind === 'partner-check-in' || selection?.notice?.kind === 'partner-upload';
+  const thread = review || selection?.notice?.kind === 'partner-message';
+
+  return <>
+    {(!selected || !assignment) && <h1 className="participant-title" ref={pageTitle} tabIndex={-1}>{current.length
+      ? (current.length === 1 ? t.current : t.currentPlural) : upcoming.length ? t.upcoming : available.length ? t.available : t.welcome}</h1>}
+    {selection && selected && assignment ? <>
+      <div className="card account-panel participant-cycle-nav">
+        <button className="secondary" type="button" onClick={() => setSelection(undefined)}>{t.home}</button>
+        <div><small>{selected.program.title[locale]}</small><h1 ref={pageTitle} tabIndex={-1}>{selected.plan.title[locale]}</h1></div>
+        <label>{p.cycle}<select value={assignment.id} onChange={(event) => open(selected.scope, event.target.value)}>
+          {selected.plan.cycles.filter((cycle) => cycle.start <= today || cycle.id === assignment.id).map((cycle) => (
+            <option key={cycle.id} value={cycle.id}>{p.unnamedCycle(selected.plan.cycles.indexOf(cycle) + 1)} · {cycleDates(locale, cycle.start, cycle.end)}</option>
+          ))}
         </select></label>
       </div>
       <div className="weekly">
-        <section className="assignment" aria-label={t.passages}>
-          <h2>{t.passages}</h2>
+        <section className="assignment" aria-label={t.scripture}>
+          <h2>{t.scripture}</h2>
           <p>{cycleDates(locale, assignment.start, assignment.end)}</p>
-          <ScriptureText key={assignmentId} programId={program.id} planId={plan.id} cycle={assignment} locale={locale} edition={edition} onEdition={setEdition} />
+          <ScriptureText key={assignment.id} {...selected.scope} cycle={assignment} locale={locale} edition={edition} onEdition={setEdition} />
         </section>
-        <Participation key={assignmentId} locale={locale} program={program} plan={plan} cycle={assignment}
-          prior={earlierCheckIn(assignmentId)} callFocus={callFocus?.id === assignmentId ? callFocus.request : undefined}
-          threadFocus={threadFocus?.id === assignmentId ? threadFocus : undefined} />
+        <Participation key={`${planKey(selected.scope)}:${assignment.id}`} locale={locale} program={selected.program} plan={selected.plan} cycle={assignment}
+          prior={earlierCheckIn(`${planKey(selected.scope)}:${assignment.id}`)} planOpen={selected.membership.open}
+          ownFocus={selection.destination === 'own' ? selection.request : undefined}
+          reviewFocus={selection.destination === 'review' ? selection.request : undefined}
+          callFocus={selection.notice && !thread ? selection.request : undefined}
+          threadFocus={thread ? { request: selection.request, pairId: selection.notice?.threadId, review } : undefined} />
       </div>
+    </> : <>
+      {error && <p role="alert">{p.unavailable}</p>}
+      {joinError && <p role="alert">{t.joinFailed}</p>}
+      {current.length > 0 && <div className="participant-home-grid">
+        {current.map(({ program, plan, scope }) => {
+          const cycle = plan.cycles.find((item) => item.start <= today && today <= item.end);
+          return cycle ? <CurrentCycleCard key={`${planKey(scope)}:${cycle.id}`} program={program} plan={plan} cycle={cycle} locale={locale}
+            onOpen={(destination) => open(scope, cycle.id, destination)} />
+            : <article key={planKey(scope)} className="card account-panel home-plan"><h2>{plan.title[locale]}</h2><p>{t.noCycle}</p></article>;
+        })}
+      </div>}
+      {upcoming.length > 0 && <section>
+        {current.length > 0 && <h2 className="home-section-heading">{t.upcoming}</h2>}
+        <div className="participant-home-grid">
+          {upcoming.map(({ program, plan, scope }) => <article key={planKey(scope)} className="card account-panel home-plan">
+            <div><small>{program.title[locale]}</small><h2>{plan.title[locale]}</h2><p>{cycleDates(locale, plan.start, plan.end)}</p></div>
+            <p>{t.upcomingEnrolled}</p>
+          </article>)}
+        </div>
+      </section>}
+      {available.length > 0 && <section>
+        {enrolled.length > 0 && <h2 className="home-section-heading">{t.available}</h2>}
+        <div className="participant-home-grid">
+          {available.map(({ program, plan, scope }) => <article key={planKey(scope)} className="card account-panel home-plan">
+            <div><small>{program.title[locale]}</small><h2>{plan.title[locale]}</h2><p>{cycleDates(locale, plan.start, plan.end)}</p></div>
+            <button type="button" disabled={Boolean(joining)} onClick={() => void join(scope)}>{pairingMessages[locale].join}</button>
+          </article>)}
+        </div>
+      </section>}
+      {enrolled.length === 0 && available.length === 0 && <section className="card account-panel home-plan"><p>{t.wait}</p></section>}
     </>}
+    <PairInbox locale={locale} catalog={programs} onOpen={(notice) => {
+      if (notice.cycleId) open({ programId: notice.programId, planId: notice.planId }, notice.cycleId, 'cycle', notice);
+    }} />
+    {!selection && previous.length > 0 && <details className="card account-panel cycle-history">
+      <summary>{t.history}</summary>
+      <ul>{previous.map(({ program, plan, scope, cycle }) => <li key={planKey(scope)}>
+        <small>{program.title[locale]}</small>
+        <button className="secondary" type="button" onClick={() => open(scope, cycle.id)}>{plan.title[locale]}</button>
+      </li>)}</ul>
+    </details>}
   </>;
+}
+
+function planKey(scope: PlanScope) {
+  return `${scope.programId}:${scope.planId}`;
 }

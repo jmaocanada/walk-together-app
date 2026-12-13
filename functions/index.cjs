@@ -1,9 +1,9 @@
 const { randomUUID } = require('node:crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { FieldValue, getFirestore } = require('firebase-admin/firestore');
+const { getFirestore } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
-const { projectId, organizationId, inviteRoles, inviteId, createInvite } = require('./invitations.cjs');
+const { projectId, organizationId, inviteId, createInviteBatch } = require('./invitations.cjs');
 const programEndpoints = require('./programs.cjs');
 const participationEndpoints = require('./participation.cjs');
 const reportEndpoints = require('./reports.cjs');
@@ -53,9 +53,8 @@ function registrationRef(uid) {
   return organization.collection('registrations').doc(uid);
 }
 
-function usableInvite(grant, uid) {
-  return grant && !grant.revoked && !grant.redeemedBy && grant.expiresAt > Date.now()
-    && (!grant.reservedBy || grant.reservedBy === uid);
+function usableInvite(grant) {
+  return grant?.reusable === true && !grant.revoked && grant.expiresAt > Date.now();
 }
 
 function recordAttempt(transaction, limiter, snapshot, limit) {
@@ -77,14 +76,10 @@ async function checkRegistration(request, uid) {
     const [attempts, invitation] = await transaction.getAll(limiter, invite);
     recordAttempt(transaction, limiter, attempts, 25);
     if (!usableInvite(invitation.data())) return false;
-    if (uid) {
-      transaction.update(invite, { reservedBy: uid });
-      transaction.create(registrationRef(uid), { inviteId: id });
-    }
+    if (uid) transaction.create(registrationRef(uid), { inviteId: id });
     return true;
   });
   if (!available) throw new HttpsError('failed-precondition', 'unavailable-invite');
-  return invite;
 }
 
 exports.checkInvitation = onCall(async (request) => {
@@ -102,20 +97,17 @@ exports.register = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'invalid-password');
   }
   const uid = randomUUID();
-  const invite = await checkRegistration(request, uid);
+  await checkRegistration(request, uid);
   try {
     await getAuth().createUser({ uid, email, password });
   } catch (error) {
-    // Keep the reservation if Auth created the account before a transient failure.
+    // Keep the account's invitation link if Auth created the account before a transient failure.
     const created = await getAuth().getUser(uid).catch((failure) => {
       if (failure.code === 'auth/user-not-found') return null;
       throw failure;
     });
     if (created) return { created: true };
-    const batch = db.batch();
-    batch.update(invite, { reservedBy: FieldValue.delete() });
-    batch.delete(registrationRef(uid));
-    await batch.commit();
+    await registrationRef(uid).delete();
     if (error.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'email-taken');
     throw new HttpsError('internal', 'account-creation-failed');
   }
@@ -172,23 +164,19 @@ exports.redeemInvite = onCall(async (request) => {
     if (!id && current) return current;
     if (!id) throw new HttpsError('invalid-argument', 'invalid-invite');
     const invite = organization.collection('invites').doc(id);
-    const invitation = await transaction.get(invite);
-    const previousInvite = reservedId && reservedId !== id
-      ? await transaction.get(organization.collection('invites').doc(reservedId)) : null;
-    const now = Date.now();
-
+    const redemption = invite.collection('redemptions').doc(uid);
+    const [invitation, priorRedemption] = await transaction.getAll(invite, redemption);
     const grant = invitation.data();
-    if (grant?.redeemedBy === uid && current) return current;
+    if (usableInvite(grant) && priorRedemption.exists && current && !reservation.exists) return current;
 
     recordAttempt(transaction, limiter, attempts, 10);
-    if (!usableInvite(grant, uid)) return null;
+    if (!usableInvite(grant)) return null;
 
     const profile = current?.profile ?? readProfile(request.data ?? {}, token.email);
     const roles = [...new Set([...(current?.roles ?? []), ...grant.roles])];
     transaction.set(member, { profile, roles });
-    transaction.update(invite, { redeemedBy: uid, redeemedAt: now });
+    if (!priorRedemption.exists) transaction.create(redemption, { redeemedAt: Date.now() });
     if (reservation.exists) transaction.delete(registration);
-    if (previousInvite?.data()?.reservedBy === uid) transaction.update(previousInvite.ref, { reservedBy: FieldValue.delete() });
     return { profile, roles };
   });
   if (!account) throw new HttpsError('failed-precondition', 'unavailable-invite');
@@ -197,9 +185,7 @@ exports.redeemInvite = onCall(async (request) => {
 
 exports.issueInvite = onCall(async (request) => {
   const uid = await requireAdmin(request);
-  const type = request.data?.type;
-  if (!inviteRoles.has(type)) throw new HttpsError('invalid-argument', 'invalid-invite');
-  return createInvite(organization, type, uid);
+  return createInviteBatch(organization, uid);
 });
 
 exports.revokeInvite = onCall(async (request) => {
@@ -208,7 +194,7 @@ exports.revokeInvite = onCall(async (request) => {
   const invite = organization.collection('invites').doc(inviteId(code));
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(invite);
-    if (!snapshot.exists || snapshot.data().redeemedBy) {
+    if (!snapshot.exists) {
       throw new HttpsError('failed-precondition', 'unavailable-invite');
     }
     transaction.update(invite, { revoked: true });

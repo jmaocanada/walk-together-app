@@ -1,11 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { Locale } from './plan';
 import type { Program } from './programs';
 import type { Activity } from './messages';
 
 export type InviteType = 'user' | 'admin' | 'both';
+export type InvitationSet = { codes: Record<InviteType, string>; expiresAt: number };
 type Role = 'participant' | 'admin';
 export type Group = 'brothers' | 'sisters';
 export type Account = {
@@ -16,16 +17,15 @@ export type Account = {
 const app = initializeApp({ projectId: 'demo-walk-together', apiKey: 'demo-walk-together' });
 export const auth = getAuth(app);
 connectAuthEmulator(auth, window.location.origin, { disableWarnings: true });
-const functions = getFunctions(app);
-const port = Number(window.location.port || (window.location.protocol === 'https:' ? 443 : 80));
-connectFunctionsEmulator(functions, window.location.hostname, port);
+// The dev server proxies callables to the local emulator over the page's origin.
+const functions = getFunctions(app, `${window.location.origin}/demo-walk-together/us-central1`);
 
 export const getAccount = httpsCallable<void, { account: Account | null; hasInvitation: boolean }>(functions, 'getAccount');
 export const checkInvitation = httpsCallable<{ code: string }, { valid: boolean }>(functions, 'checkInvitation');
 export const register = httpsCallable<{ code: string; email: string; password: string }, { created: boolean }>(functions, 'register');
 export const redeemInvite = httpsCallable<{ code: string; phone?: string; group?: string; locale?: Locale; displayName?: string }, Account>(functions, 'redeemInvite');
 export const updateDisplayName = httpsCallable<{ displayName: string }, { displayName: string }>(functions, 'updateDisplayName');
-export const issueInvite = httpsCallable<{ type: InviteType }, { code: string; expiresAt: number }>(functions, 'issueInvite');
+export const issueInvite = httpsCallable<void, InvitationSet>(functions, 'issueInvite');
 export const revokeInvite = httpsCallable<{ code: string }, { revoked: boolean }>(functions, 'revokeInvite');
 export const listPrograms = httpsCallable<{ admin?: boolean }, Program[]>(functions, 'listPrograms');
 export const importEphesians = httpsCallable<void, Program>(functions, 'importEphesians');
@@ -34,6 +34,12 @@ export const archiveProgram = httpsCallable<{ id: string }, Program>(functions, 
 
 export type PlanScope = { programId: string; planId: string };
 type CycleScope = PlanScope & { cycleId: string };
+export type ParticipantSchedule = {
+  today: string;
+  programs: Program[];
+  plans: Array<PlanScope & { enrolled: boolean; active: boolean; open: boolean; visible: boolean }>;
+};
+export const participantHome = httpsCallable<void, ParticipantSchedule>(functions, 'participantHome');
 export type CheckInRecord = { done: Activity[]; shared: boolean; acknowledged: boolean };
 export type CallStatus = 'proposed' | 'accepted' | 'declined' | 'canceled';
 export type CallAction = 'propose' | 'accept' | 'decline' | 'cancel';
@@ -44,7 +50,7 @@ export type Participation = {
   call: CallPlan | null; churchTimeZone: string; callSchedulingOpen: boolean;
 };
 export type RosterEntry = { id: string; code: string; displayName: string | null; group: Group; pairId: string | null; partnerId: string | null };
-export type PairNotice = { id: string; kind: 'paired' | 'pending' | 'partner-message' | `call-${CallStatus}`; programId: string; planId: string; cycleId?: string; threadId?: string; createdAt: number; read: boolean };
+export type PairNotice = { id: string; kind: 'paired' | 'pending' | 'partner-message' | 'partner-upload' | 'partner-check-in' | `call-${CallStatus}`; programId: string; planId: string; cycleId?: string; threadId?: string; createdAt: number; read: boolean };
 export const joinPlan = httpsCallable<PlanScope, { joined: boolean }>(functions, 'joinPlan');
 export const getParticipation = httpsCallable<CycleScope, Participation>(functions, 'getParticipation');
 export const saveCycleCheckIn = httpsCallable<CycleScope & { activity?: Activity; checked?: boolean; prior: Activity[]; pairId: string | null }, CheckInRecord>(functions, 'saveCycleCheckIn');
@@ -57,6 +63,7 @@ export const readPairNotice = httpsCallable<{ id: string }, { read: boolean }>(f
 export type PartnerThreadInfo = { id: string; name: string | null; startedAt: number; expiry: number | null };
 export type PartnerMessage = { id: string; kind: 'text' | 'photo' | 'audio'; text: string | null; createdAt: number; mine: boolean; mime: string | null };
 type ThreadScope = CycleScope & { pairId: string };
+export const listPartnerUploads = httpsCallable<ThreadScope, PartnerMessage[]>(functions, 'listPartnerUploads');
 export const listPartnerThreads = httpsCallable<CycleScope, PartnerThreadInfo[]>(functions, 'listPartnerThreads');
 export const listPartnerMessages = httpsCallable<ThreadScope & { cursor?: string }, { items: PartnerMessage[]; cursor: string | null }>(functions, 'listPartnerMessages');
 export const sendPartnerMessage = httpsCallable<ThreadScope & { kind: PartnerMessage['kind']; text?: string; base64?: string; mime?: string }, PartnerMessage>(functions, 'sendPartnerMessage');
