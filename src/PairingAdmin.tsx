@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react';
+import { listPrograms, pairingRoster, reassignPair, type RosterEntry } from './firebase';
+import { pairingMessages } from './pairing-messages';
+import { accountMessages } from './account-messages';
+import { programMessages } from './program-messages';
+import type { Locale } from './plan';
+import type { Program } from './programs';
+
+export function PairingAdmin({ locale }: { locale: Locale }) {
+  const t = pairingMessages[locale];
+  const labels = programMessages[locale];
+  const groups = accountMessages[locale];
+  const [programs, setPrograms] = useState<Program[]>();
+  const [programId, setProgramId] = useState('');
+  const [planId, setPlanId] = useState('');
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const [roster, setRoster] = useState<RosterEntry[]>();
+  const [refresh, setRefresh] = useState(0);
+  const [review, setReview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<'assigned' | 'pairingChanged' | 'unavailable'>();
+  const program = programs?.find((item) => item.id === programId) ?? programs?.[0];
+  const plan = program?.plans.find((item) => item.id === planId) ?? program?.plans[0];
+  const activeProgram = program?.id;
+  const activePlan = plan?.id;
+
+  useEffect(() => {
+    let active = true;
+    listPrograms({ admin: true }).then(({ data }) => {
+      if (active) setPrograms(data.filter((item) => item.status !== 'draft'));
+    }).catch(() => { if (active) setStatus('unavailable'); });
+    return () => { active = false; };
+  }, [refresh]);
+
+  useEffect(() => {
+    let active = true;
+    if (activeProgram && activePlan) pairingRoster({ programId: activeProgram, planId: activePlan }).then(({ data }) => {
+      if (active) setRoster(data);
+    }).catch(() => { if (active) setStatus('unavailable'); });
+    return () => { active = false; };
+  }, [activeProgram, activePlan, refresh]);
+
+  function reset() {
+    setFirst('');
+    setSecond('');
+    setReview(false);
+    setRoster(undefined);
+    setStatus(undefined);
+  }
+
+  const a = roster?.find((item) => item.id === first);
+  const b = roster?.find((item) => item.id === second);
+  const valid = a && b && a.id !== b.id && a.group === b.group;
+  const displaced = [a?.partnerCode, b?.partnerCode].filter((code) => code && code !== a?.code && code !== b?.code);
+  const options = (items: RosterEntry[]) => items.map((item) => <option key={item.id} value={item.id}>{item.code} · {groups[item.group]}</option>);
+
+  return <section className="card account-panel pairing-admin">
+    <h2>{t.workspace}</h2>
+    <button type="button" className="secondary" disabled={busy} onClick={() => { reset(); setRefresh(refresh + 1); }}>{t.refresh}</button>
+    {!programs && !status && <p role="status">{t.loading}</p>}
+    {programs && !program && <p>{t.noProgram}</p>}
+    {program && plan && <>
+      <div className="program-fields">
+        <label>{labels.seasons}<select aria-label={labels.seasons} value={program.id} disabled={busy} onChange={(event) => { reset(); setProgramId(event.target.value); setPlanId(''); }}>
+          {programs?.map((item) => <option key={item.id} value={item.id}>{item.title[locale]} · {labels[item.status]}</option>)}
+        </select></label>
+        <label>{labels.plan}<select aria-label={labels.plan} value={plan.id} disabled={busy} onChange={(event) => { reset(); setPlanId(event.target.value); }}>
+          {program.plans.map((item) => <option key={item.id} value={item.id}>{item.title[locale]}</option>)}
+        </select></label>
+      </div>
+      {roster?.length === 0 && <p>{t.noEnrollment}</p>}
+      {roster && roster.length > 0 && <ul>{roster.map((item) => <li key={item.id}>
+        <code>{item.code}</code> · {groups[item.group]} · {item.partnerCode ? `${t.pairedWith} ${item.partnerCode}` : t.pending}
+      </li>)}</ul>}
+      {program.status === 'archived' && <p>{t.archivedRoster}</p>}
+      {program.status === 'published' && roster && roster.length >= 2 && <>
+        <p>{t.choosePair}</p>
+        <div className="program-fields">
+          <label>{t.first}<select aria-label={t.first} disabled={busy || review} value={first} onChange={(event) => { setFirst(event.target.value); setSecond(''); }}>
+            <option value="">{t.choose}</option>{options(roster)}
+          </select></label>
+          <label>{t.second}<select aria-label={t.second} disabled={!a || busy || review} value={second} onChange={(event) => setSecond(event.target.value)}>
+            <option value="">{t.choose}</option>{options(roster.filter((item) => item.id !== first && item.group === a?.group))}
+          </select></label>
+        </div>
+        <div className="account-links">
+          {review && valid ? <>
+            <p>{a.code} ↔ {b.code}. {displaced.length ? `${t.pendingAfter} ${displaced.join(', ')}` : t.noDisplacement}</p>
+            <button type="button" disabled={busy} onClick={async () => {
+              setBusy(true);
+              setStatus(undefined);
+              try {
+                await reassignPair({ programId: program.id, planId: plan.id, first, second, firstPair: a.pairId, secondPair: b.pairId });
+                reset();
+                setStatus('assigned');
+                setRefresh(refresh + 1);
+              } catch (error) {
+                setStatus((error as { message?: string })?.message === 'pairing-changed' ? 'pairingChanged' : 'unavailable');
+              } finally { setBusy(false); }
+            }}>{t.assign}</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => setReview(false)}>{t.cancel}</button>
+          </> : <button type="button" disabled={!valid || busy} onClick={() => setReview(true)}>{t.review}</button>}
+        </div>
+      </>}
+    </>}
+    {status && <p role={status === 'assigned' ? 'status' : 'alert'}>{t[status]}</p>}
+  </section>;
+}
