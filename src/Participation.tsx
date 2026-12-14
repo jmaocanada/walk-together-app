@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { acknowledgeCycle, getParticipation, joinPlan, pairInbox, readPairNotice, saveCycleCheckIn, updateCallPlan, type PairNotice, type Participation as State } from './firebase';
+import { acknowledgeCycle, getParticipation, joinPlan, pairInbox, readPairNotice, saveCycleCheckIn, sendPartnerMessage, updateCallPlan, type PairNotice, type Participation as State } from './firebase';
 import { activities, messages, type Activity } from './messages';
 import { pairingMessages } from './pairing-messages';
 import type { Locale } from './plan';
@@ -9,6 +9,7 @@ import { callMessages } from './call-messages';
 import { PartnerThread } from './PartnerThread';
 import { threadMessages } from './thread-messages';
 import { PartnerCheckIn } from './PartnerCheckIn';
+import { PartnerAttachment } from './PartnerAttachment';
 
 type Titles = Pick<Program, 'id' | 'title' | 'plans'>;
 
@@ -81,10 +82,13 @@ export function Participation({ locale, program, plan, cycle, prior, callFocus, 
   const t = pairingMessages[locale];
   const m = messages[locale];
   const calls = callMessages[locale];
+  const chat = threadMessages[locale];
   const [state, setState] = useState<State>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [callError, setCallError] = useState<'invalidTime' | 'changed' | 'unavailable'>();
+  const [shared, setShared] = useState(0);
+  const [attachmentPair, setAttachmentPair] = useState<string>();
   const [optimistic, setOptimistic] = useState<{ activity: Activity; checked: boolean }>();
   const mutating = useRef(false);
   const latest = useRef(0);
@@ -129,6 +133,7 @@ export function Participation({ locale, program, plan, cycle, prior, callFocus, 
 
   const archived = state?.archived ?? (program.status === 'archived');
   const done = state?.own?.done ?? prior;
+  const complete = activities.every((activity) => done.includes(activity));
   const partner = state?.partner;
   const pairId = state?.pairId;
   const focusReview = threadFocus?.review && threadFocus.pairId === pairId;
@@ -149,10 +154,12 @@ export function Participation({ locale, program, plan, cycle, prior, callFocus, 
           {!archived && planOpen && <button className="secondary" type="button" disabled={busy} onClick={() => void run(() => joinPlan(scope))}>{t.retryPair}</button>}
         </>}
       </div>}
-      <PartnerThread {...scope} locale={locale} activePair={archived ? null : pairId ?? null}
-        focusRequest={focusReview ? undefined : threadFocus?.request} focusPair={threadFocus?.pairId} />
-      {(state.enrolled || prior.length > 0) && <>
-        <h2 ref={ownHeading} tabIndex={-1}>{t.checkIn}</h2>
+      {(state.enrolled || prior.length > 0) && <section className="own-check-in">
+        <div className="check-in-heading">
+          <h2 ref={ownHeading} tabIndex={-1}>{t.checkIn}</h2>
+          <span className="progress" role="status">{t.activityCount(done.length)}</span>
+        </div>
+        {!archived && state.enrolled && !complete && <p>{t.checkInHelp}</p>}
         <div className="tasks">
           {activities.map((activity) => <label className="task" key={activity}>
             <input type="checkbox" checked={optimistic?.activity === activity ? optimistic.checked : done.includes(activity)} disabled={busy || archived || !state.enrolled}
@@ -163,14 +170,23 @@ export function Participation({ locale, program, plan, cycle, prior, callFocus, 
             <span><strong>{m.tasks[activity][0]}</strong><small>{m.tasks[activity][1]}</small></span>
           </label>)}
         </div>
-        {state.own ? <p>{t.saved}</p> : prior.length > 0 && !archived && <p>{t.legacy}</p>}
-        {state.own?.shared && activities.every((activity) => done.includes(activity)) && !state.own.acknowledged && !archived && <p>{t.yourCompletionShared}</p>}
-        {state.own?.acknowledged && <p>{t.acknowledgedByPartner}</p>}
+        {!state.own && prior.length > 0 && !archived && <p>{t.legacy}</p>}
+        {state.own?.shared && complete && !state.own.acknowledged && !archived && <p className="share-confirmation" role="status">{t.yourCompletionShared}</p>}
+        {state.own?.acknowledged && <p className="share-confirmation" role="status">{t.acknowledgedByPartner}</p>}
         {partner && done.length > 0 && !state.own?.shared && !archived && <button type="button" disabled={busy}
           onClick={() => void run(() => saveCycleCheckIn({ ...scope, prior, pairId: state.pairId }))}>{t.share}</button>}
-      </>}
+        {partner && pairId && !archived && <details key={pairId} className="optional-share"
+          onToggle={(event) => setAttachmentPair(event.currentTarget.open ? pairId : undefined)}>
+          <summary>{chat.shareTitle}</summary>
+          {attachmentPair === pairId && <PartnerAttachment locale={locale} partnerName={partner.displayName} onSend={async (kind, mime, base64) => {
+            await sendPartnerMessage({ ...scope, pairId, kind, mime, base64 });
+            setShared((count) => count + 1);
+          }} />}
+        </details>}
+      </section>}
       {partner && pairId && <PartnerCheckIn key={`review:${pairId}`} scope={{ ...scope, pairId }} locale={locale}
-        checkIn={partner.checkIn} busy={busy} archived={archived} focusRequest={reviewFocus ?? (focusReview ? threadFocus?.request : undefined)}
+        name={partner.displayName} checkIn={partner.checkIn} busy={busy} archived={archived}
+        focusRequest={reviewFocus ?? (focusReview ? threadFocus?.request : undefined)}
         onAcknowledge={() => void run(() => acknowledgeCycle({ ...scope, pairId }))} />}
       {partner && pairId && <PrayerCall key={`call:${pairId}`} locale={locale} call={state.call} churchTimeZone={state.churchTimeZone}
         open={state.callSchedulingOpen} busy={busy} error={callError ? calls[callError] : ''} focusRequest={callFocus}
@@ -188,6 +204,8 @@ export function Participation({ locale, program, plan, cycle, prior, callFocus, 
           });
           return saved;
         }} />}
+      <PartnerThread {...scope} locale={locale} activePair={archived ? null : pairId ?? null} shared={shared}
+        focusRequest={focusReview ? undefined : threadFocus?.request} focusPair={threadFocus?.pairId} />
     </>}
   </section>;
 }

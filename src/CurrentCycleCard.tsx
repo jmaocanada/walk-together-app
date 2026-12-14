@@ -43,8 +43,8 @@ export function CurrentCycleCard({ program, plan, cycle, locale, onOpen }: {
   const partnerAcknowledged = partnerComplete && partner?.acknowledged;
   const needsReview = partnerComplete && !partnerAcknowledged;
   const needsOwn = !ownComplete || Boolean(state?.partner && !own?.shared);
-  const status = ownAcknowledged && partnerAcknowledged ? 'bothChecked' : ownAcknowledged ? 'partnerChecked'
-    : needsReview ? 'partnerSubmitted' : ownComplete && !needsOwn ? 'submitted' : partnerComplete ? 'partnerSubmitted' : 'allOutstanding';
+  const status = ownAcknowledged && partnerAcknowledged ? 'bothChecked' : needsReview ? 'partnerSubmitted'
+    : ownAcknowledged ? 'partnerChecked' : ownComplete && !needsOwn ? 'submitted' : partnerAcknowledged ? 'yourTurn' : 'allOutstanding';
   const message = status === 'bothChecked' ? t.complete : needsReview ? t.canReview
     : status === 'partnerChecked' ? t.checkedByPartner
     : ownComplete && !state?.partner ? t.savedPending
