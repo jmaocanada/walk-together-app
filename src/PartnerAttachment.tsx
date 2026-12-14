@@ -217,6 +217,7 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
         }} />)}
     {preview ? <div className="attachment-preview">
       <strong>{preview.kind === 'photo' ? t.previewPhoto : t.previewAudio}</strong>
+      <small>{t.optionalSharing}</small>
       {preview.kind === 'photo' ? <img src={preview.url} alt={t.photoTitle} /> : <>
         {recordedWith && <small>{t.recordedWith(recordedWith)}</small>}
         <audio src={preview.url} controls preload="metadata" onPlay={prepareAudioPlayback} />
