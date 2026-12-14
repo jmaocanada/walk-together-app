@@ -9,6 +9,7 @@ const { getFirestore } = requireFunction('firebase-admin/firestore');
 const { getStorage } = requireFunction('firebase-admin/storage');
 const { projectId, organizationId, createInviteBatch, inviteId } = require('../functions/invitations.cjs');
 const { churchDay } = require('../functions/calendar.cjs');
+const { version: termsVersion } = require('../functions/terms-version.json');
 
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
@@ -18,6 +19,17 @@ const app = initializeApp({ projectId });
 const db = getFirestore(app);
 const church = db.collection('organizations').doc(organizationId);
 const profile = { phone: '+14165550101', group: 'sisters', locale: 'zh-CN', displayName: 'Fictional Participant' };
+const terms = { accepted: true, version: termsVersion, locale: 'zh-CN' };
+const acceptanceRef = (uid) => church.collection('termsAcceptances').doc(uid).collection('versions').doc(termsVersion);
+
+async function checkAcceptance(uid, locale) {
+  const receipt = (await acceptanceRef(uid).get()).data();
+  assert.deepEqual(Object.keys(receipt).sort(), ['acceptedAt', 'locale', 'version']);
+  assert.equal(receipt.version, termsVersion);
+  assert.equal(receipt.locale, locale);
+  assert(receipt.acceptedAt.toMillis() <= Date.now());
+  return receipt;
+}
 
 async function post(url, data, token) {
   const headers = { 'Content-Type': 'application/json' };
@@ -62,22 +74,29 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
     const email = `registration-${randomUUID()}@example.test`;
     const password = randomUUID();
     const unknownCode = signupCode.slice(0, 6);
-    assert.equal((await call('register', { code: unknownCode, email, password })).error?.message, 'invalid-invite');
+    assert.equal((await call('register', { code: unknownCode, email, password, terms })).error?.message, 'invalid-invite');
     await assert.rejects(getAuth(app).getUserByEmail(email), { code: 'auth/user-not-found' });
     assert.equal((await call('checkInvitation', { code: signupCode.toLowerCase() })).result?.valid, true);
+    const emailRegistration = { code: signupCode, email, password };
+    assert.equal((await call('register', emailRegistration)).error?.message, 'terms-required');
+    assert.equal((await call('register', { ...emailRegistration, terms: { ...terms, accepted: false } })).error?.message, 'terms-required');
+    assert.equal((await call('register', { ...emailRegistration, terms: { ...terms, version: 'older' } })).error?.message, 'terms-version-changed');
     await assert.rejects(getAuth(app).getUserByEmail(email), { code: 'auth/user-not-found' });
 
     const competingEmail = `registration-${randomUUID()}@example.test`;
-    const registrations = await Promise.all([email, competingEmail].map((address) => call('register', { code: signupCode, email: address, password })));
+    const registrations = await Promise.all([email, competingEmail].map((address) => call('register', { code: signupCode, email: address, password, terms })));
     assert(registrations.every((entry) => entry.result?.created === true));
     for (const address of [email, competingEmail]) {
       const registered = await getAuth(app).getUserByEmail(address);
+      await checkAcceptance(registered.uid, terms.locale);
       await getAuth(app).updateUser(registered.uid, { emailVerified: true });
       const { idToken } = await post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo', {
         email: address, password, returnSecureToken: true,
       });
       assert.deepEqual((await call('getAccount', {}, idToken)).result, { account: null, hasInvitation: true });
       assert.deepEqual((await call('redeemInvite', profile, idToken)).result?.roles, ['participant']);
+      const direct = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/${acceptanceRef(registered.uid).path}`;
+      assert.equal((await fetch(direct, { headers: { Authorization: `Bearer ${idToken}` } })).status, 403);
     }
     assert.equal((await call('checkInvitation', { code: signupCode })).result?.valid, true);
     await checkPhoneOnboarding(issued.codes);
@@ -124,17 +143,20 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
 async function checkPhoneOnboarding(codes) {
   const auth = getAuth(app);
   const phoneNumber = '+12025550187';
-  const registration = { code: codes.user, phoneNumber };
+  const registration = { code: codes.user, phoneNumber, terms: { ...terms, locale: 'en' } };
   const api = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:';
   const lookup = () => auth.getUserByPhoneNumber(phoneNumber);
   await assert.rejects(lookup(), { code: 'auth/user-not-found' });
   try {
     assert.equal((await call('registerPhone', { ...registration, code: '' })).error?.message, 'invalid-invite');
+    assert.equal((await call('registerPhone', { code: codes.user, phoneNumber })).error?.message, 'terms-required');
     await assert.rejects(lookup(), { code: 'auth/user-not-found' });
     assert.equal((await call('registerPhone', registration)).result?.ready, true);
     const { uid } = await lookup();
+    const initialAcceptance = await checkAcceptance(uid, 'en');
     assert.equal((await call('registerPhone', { ...registration, code: codes.both })).result?.ready, true);
     assert.equal((await lookup()).uid, uid);
+    assert.deepEqual(await checkAcceptance(uid, 'en'), initialAcceptance);
 
     const signInByPhone = async (checkInvalidCode = false) => {
       const { sessionInfo } = await post(`${api}sendVerificationCode?key=demo`, { phoneNumber });
@@ -166,6 +188,7 @@ async function checkPhoneOnboarding(codes) {
     if (user) await Promise.all([
       ...['members', 'registrations', 'redemptionLimits'].map((name) => church.collection(name).doc(user.uid).delete()),
       church.collection('invites').doc(inviteId(codes.user)).collection('redemptions').doc(user.uid).delete(),
+      acceptanceRef(user.uid).delete(),
       auth.deleteUser(user.uid),
     ]);
   }

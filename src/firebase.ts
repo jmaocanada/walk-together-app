@@ -29,8 +29,10 @@ const functions = getFunctions(app, isStaging ? 'us-central1' : `${window.locati
 
 export const getAccount = httpsCallable<void, { account: Account | null; hasInvitation: boolean }>(functions, 'getAccount');
 export const checkInvitation = httpsCallable<{ code: string }, { valid: boolean }>(functions, 'checkInvitation');
-export const register = httpsCallable<{ code: string; email: string; password: string }, { created: boolean }>(functions, 'register');
-export const registerPhone = httpsCallable<{ code: string; phoneNumber: string }, { ready: boolean }>(functions, 'registerPhone');
+export type TermsAcceptance = { version: string; locale: Locale; accepted: true };
+type Registration = { code: string; terms: TermsAcceptance };
+export const register = httpsCallable<Registration & { email: string; password: string }, { created: boolean }>(functions, 'register');
+export const registerPhone = httpsCallable<Registration & { phoneNumber: string }, { ready: boolean }>(functions, 'registerPhone');
 export const redeemInvite = httpsCallable<{ code: string; phone?: string; group?: string; locale?: Locale; displayName?: string }, Account>(functions, 'redeemInvite');
 export const updateDisplayName = httpsCallable<{ displayName: string }, { displayName: string }>(functions, 'updateDisplayName');
 export const issueInvite = httpsCallable<void, InvitationSet>(functions, 'issueInvite');

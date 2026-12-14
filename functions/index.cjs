@@ -1,11 +1,12 @@
 const { randomUUID } = require('node:crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { getFirestore } = require('firebase-admin/firestore');
+const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { projectId, organizationId, inviteId, createInviteBatch } = require('./invitations.cjs');
 const staging = require('./staging-target.json');
+const { version: termsVersion } = require('./terms-version.json');
 const { sweepPartnerContent } = require('./partner-retention.cjs');
 const programEndpoints = require('./programs.cjs');
 const participationEndpoints = require('./participation.cjs');
@@ -71,6 +72,20 @@ function registrationRef(uid) {
   return organization.collection('registrations').doc(uid);
 }
 
+function acceptanceRef(uid) {
+  return organization.collection('termsAcceptances').doc(uid).collection('versions').doc(termsVersion);
+}
+
+function readTermsAcceptance(value) {
+  if (value?.accepted !== true || !['en', 'zh-CN'].includes(value.locale)) {
+    throw new HttpsError('failed-precondition', 'terms-required');
+  }
+  if (value.version !== termsVersion) {
+    throw new HttpsError('failed-precondition', 'terms-version-changed');
+  }
+  return { version: termsVersion, locale: value.locale, acceptedAt: FieldValue.serverTimestamp() };
+}
+
 function usableInvite(grant) {
   return grant?.reusable === true && !grant.revoked && grant.expiresAt > Date.now();
 }
@@ -94,7 +109,10 @@ async function checkRegistration(request, uid) {
     const [attempts, invitation] = await transaction.getAll(limiter, invite);
     recordAttempt(transaction, limiter, attempts, 25);
     if (!usableInvite(invitation.data())) return false;
-    if (uid) transaction.create(registrationRef(uid), { inviteId: id });
+    if (uid) {
+      transaction.create(registrationRef(uid), { inviteId: id });
+      transaction.create(acceptanceRef(uid), readTermsAcceptance(request.data?.terms));
+    }
     return true;
   });
   if (!available) throw new HttpsError('failed-precondition', 'unavailable-invite');
@@ -139,7 +157,7 @@ async function createInvitedUser(request, attributes) {
       throw failure;
     });
     if (created) return { created: true };
-    await registrationRef(uid).delete();
+    await db.batch().delete(registrationRef(uid)).delete(acceptanceRef(uid)).commit();
     if (error.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'email-taken');
     // Continue to SMS verification for an existing number without changing its pending invitation or roles.
     if (attributes.phoneNumber && error.code === 'auth/phone-number-already-exists') return { created: false };

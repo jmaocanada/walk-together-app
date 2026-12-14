@@ -52,7 +52,7 @@ This deploy includes the Firestore and Storage rules and the scheduled partner c
 
 ### Test phone signup on hosted staging
 
-1. Open the staging site while signed out. Enter a valid invitation in **Create account**, select **Check invitation**, then choose **Use phone number**.
+1. Open the staging site while signed out. Enter a valid invitation in **Create account**, select **Check invitation**, review the terms, then choose **Use phone number** after accepting.
 2. Enter a Canadian mobile number you can access and select **Send text code**. Enter the six-digit code from the text and finish the profile. The verified number is filled in and kept private. Email and password are optional because phone sign-in has its own verification.
 3. Reload to check the saved session. Sign out, then use **Sign in → Use phone number** to return to the same account. On a shared device, clear **Remember me on this device** when signing in.
 
@@ -71,6 +71,12 @@ npm.cmd exec -- firebase deploy --config firebase.staging.json --project walk-to
 ```
 
 Deploy Functions and Hosting together when changing signup or sign-in. For changes to Firestore or Storage rules, use the full deployment command above.
+
+### Review and version the terms
+
+Before inviting the congregation, confirm the ministry operator, privacy contact, and retention policy. Update both languages of the [Terms of Use and Privacy Notice](Walk_Together_Terms_and_Privacy_EN_ZH.md) and bump the version in [terms-version.json](../functions/terms-version.json) whenever the agreement changes. Git preserves the earlier wording. Deploy Functions and Hosting together so the version displayed by the app matches the version the backend accepts.
+
+Use the emulator to verify an unchecked box after invitation validation and that signup stays blocked until acceptance. A successful registration has an entry at `organizations/{organizationId}/termsAcceptances/{uid}/versions/{version}`, with the version, locale, and Firestore server timestamp. Normal client accounts cannot read or write these entries. The staging reset removes them with the test organization’s other records. Earlier accounts keep their existing sign-in access, and acceptance is recorded only when a person explicitly agrees in the new registration flow.
 
 ## Reset hosted staging
 

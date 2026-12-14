@@ -24,6 +24,8 @@ On the signed-out page, give new users an invitation form and returning users a 
 
 Google, Apple, and Microsoft sign-in are planned. Use an authenticated linking flow to keep linked providers under one account. Prefill the contact details each provider supplies and let the person complete the profile. An Apple address may be a private relay address. [Apple sign-in](https://firebase.google.com/docs/auth/web/apple), [Microsoft sign-in](https://firebase.google.com/docs/auth/web/microsoft-oauth)
 
+After invitation validation, present the [Terms of Use and Privacy Notice](Walk_Together_Terms_and_Privacy_EN_ZH.md) in the selected language with an unchecked acceptance box. The backend requires explicit acceptance of the current version for both email and phone registration. Store the version, language, and server timestamp under the account’s UID in a private Firestore collection. Existing accounts can read the terms from the footer.
+
 ## Seasons, plans, cycles, and Scripture
 
 - **Season** is the annual container. It has a title, start date, end date, and ordered plans. **Plan** is a dated period within a season. It can follow a calendar quarter or use custom dates, as Ephesians does.

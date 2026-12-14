@@ -5,6 +5,8 @@ import { activities, messages } from './messages';
 import type { Locale } from './plan';
 import { Accounts } from './Accounts';
 import { ProgramParticipant } from './ProgramParticipant';
+import { TermsNotice } from './TermsNotice';
+import { accountMessages } from './account-messages';
 import './style.css';
 
 const localeKey = 'walk-together:locale';
@@ -68,6 +70,10 @@ function App() {
               return activities.filter((activity) => stored.includes(activity));
             }} />}
         </Accounts>
+        <details className="terms-footer">
+          <summary>{accountMessages[locale].termsTitle}</summary>
+          <TermsNotice locale={locale} />
+        </details>
       </main>
     </>
   );

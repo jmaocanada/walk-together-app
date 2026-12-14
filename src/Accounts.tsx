@@ -6,7 +6,8 @@ import {
 } from 'firebase/auth';
 import { accountMessages, type AccountText } from './account-messages';
 import { auth, checkInvitation, getAccount, isStaging, issueInvite, phoneAuthEnabled, redeemInvite, register,
-  registerPhone, revokeInvite, updateDisplayName, type Account, type InvitationSet } from './firebase';
+  registerPhone, revokeInvite, updateDisplayName, type Account, type InvitationSet, type TermsAcceptance } from './firebase';
+import { TermsConsent } from './TermsNotice';
 import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
@@ -29,6 +30,8 @@ function message(error: unknown, t: AccountText) {
     case 'email-taken': return t.emailTaken;
     case 'invalid-phone-number': return t.invalidSmsPhone;
     case 'phone-auth-unavailable': return t.smsUnavailable;
+    case 'terms-required': return t.termsRequired;
+    case 'terms-version-changed': return t.termsChanged;
   }
   switch (code) {
     case 'auth/invalid-credential': case 'auth/user-not-found': case 'auth/wrong-password': return t.credentials;
@@ -77,8 +80,8 @@ function RememberDevice({ label, remember = true }: { label: string; remember?: 
   return <label className="remember"><input name="remember" type="checkbox" defaultChecked={remember} />{label}</label>;
 }
 
-function PhoneCodeForm({ locale, invitation, onChangeInvite, onBack }: {
-  locale: Locale; invitation?: string; onChangeInvite?: () => void; onBack: () => void;
+function PhoneCodeForm({ locale, registration, onChangeInvite, onBack }: {
+  locale: Locale; registration?: { code: string; terms: TermsAcceptance }; onChangeInvite?: () => void; onBack: () => void;
 }) {
   const t = accountMessages[locale];
   const action = useAction(t);
@@ -104,7 +107,7 @@ function PhoneCodeForm({ locale, invitation, onChangeInvite, onBack }: {
       const keepSession = Boolean(value('remember'));
       setRemember(keepSession);
       await setPersistence(auth, keepSession ? browserLocalPersistence : browserSessionPersistence);
-      if (invitation) await registerPhone({ code: invitation, phoneNumber });
+      if (registration) await registerPhone({ ...registration, phoneNumber });
       if (!captcha.current) throw new Error('phone-auth-unavailable');
       const verifier = new RecaptchaVerifier(auth, captcha.current, { size: 'invisible' });
       try {
@@ -143,32 +146,36 @@ function PhoneCodeForm({ locale, invitation, onChangeInvite, onBack }: {
 function InvitationEntry({ locale }: { locale: Locale }) {
   const t = accountMessages[locale];
   const [confirmedCode, setConfirmedCode] = useState('');
+  const [terms, setTerms] = useState<TermsAcceptance>();
   const [byPhone, setByPhone] = useState(false);
   const action = useAction(t);
   const emailInput = useRef<HTMLInputElement>(null);
   function changeInvite() {
     setConfirmedCode('');
+    setTerms(undefined);
     setByPhone(false);
     action.clearFeedback();
   }
   useEffect(() => {
-    if (confirmedCode) emailInput.current?.focus();
-  }, [confirmedCode, byPhone]);
+    if (terms && !byPhone) emailInput.current?.focus();
+  }, [terms, byPhone]);
 
   return (
     <section className="card account-panel entry-invitation" aria-labelledby="invitation-heading">
       <h2 id="invitation-heading">{t.register}</h2>
-      <p>{confirmedCode ? t.inviteConfirmed : t.registerHelp}</p>
-      {confirmedCode && byPhone ? <PhoneCodeForm locale={locale} invitation={confirmedCode}
+      {!confirmedCode && <p>{t.registerHelp}</p>}
+      {terms && <p>{t.inviteConfirmed}</p>}
+      {confirmedCode && !terms ? <TermsConsent locale={locale} onAccept={setTerms} onBack={changeInvite} />
+        : terms && byPhone ? <PhoneCodeForm locale={locale} registration={{ code: confirmedCode, terms }}
         onChangeInvite={changeInvite} onBack={() => setByPhone(false)} />
-        : confirmedCode ? <form key="register" onSubmit={(event) => {
+        : terms ? <form key="register" onSubmit={(event) => {
         const value = fields(event);
         const email = value('email').trim();
         const password = value('password');
         void action.run(async () => {
           auth.languageCode = locale;
           await setPersistence(auth, value('remember') ? browserLocalPersistence : browserSessionPersistence);
-          await register({ code: confirmedCode, email, password });
+          await register({ code: confirmedCode, terms, email, password });
           const result = await signInWithEmailAndPassword(auth, email, password);
           await sendEmailVerification(result.user, emailAction);
         });
