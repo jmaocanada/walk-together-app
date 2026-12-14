@@ -206,7 +206,6 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
   }
 
   return <section className="quick-share">
-    <h2>{t.shareTitle}</h2>
     <p>{partnerName ? t.privateTo(partnerName) : t.privateToPartner}</p>
     {([[camera, 'photo', true], [photo, 'photo', false], [audio, 'audio', false]] as const).map(([input, kind, capture], index) =>
       <input key={index} hidden ref={input} type="file" disabled={disabled}

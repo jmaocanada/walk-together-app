@@ -7,8 +7,8 @@ import type { Locale } from './plan';
 
 type Scope = { programId: string; planId: string; cycleId: string; pairId: string };
 
-export function PartnerCheckIn({ scope, locale, checkIn, archived, busy, focusRequest, onAcknowledge }: {
-  scope: Scope; locale: Locale; checkIn: CheckInRecord; archived: boolean; busy: boolean;
+export function PartnerCheckIn({ scope, locale, name, checkIn, archived, busy, focusRequest, onAcknowledge }: {
+  scope: Scope; locale: Locale; name: string | null; checkIn: CheckInRecord; archived: boolean; busy: boolean;
   focusRequest?: number; onAcknowledge: () => void;
 }) {
   const t = pairingMessages[locale];
@@ -17,6 +17,7 @@ export function PartnerCheckIn({ scope, locale, checkIn, archived, busy, focusRe
   const heading = useRef<HTMLHeadingElement>(null);
   const { programId, planId, cycleId, pairId } = scope;
   const complete = activities.every((activity) => checkIn.done.includes(activity));
+  const ready = complete && !archived && !checkIn.acknowledged;
 
   useEffect(() => {
     let active = true;
@@ -40,16 +41,21 @@ export function PartnerCheckIn({ scope, locale, checkIn, archived, busy, focusRe
     if (focusRequest) heading.current?.focus();
   }, [focusRequest]);
 
-  return <section className="partner-progress">
-    <h2 ref={heading} tabIndex={-1}>{t.theirCheckIn}</h2>
-    <p className="partner-review-status">{complete ? t.partnerComplete : checkIn.done.length ? t.partnerInProgress : t.none}</p>
-    {checkIn.done.length > 0 && <ul className="partner-activities">
+  return <section className="partner-progress" data-ready={ready}>
+    <h2 ref={heading} tabIndex={-1}>{name ? t.namedCheckIn(name) : t.theirCheckIn}</h2>
+    <p>{complete ? t.partnerComplete : checkIn.done.length ? t.partnerInProgress : t.none}</p>
+    {checkIn.acknowledged && <p className="share-confirmation" role="status">{t.acknowledged}</p>}
+    {ready && <div className="partner-response">
+      <button type="button" disabled={busy} onClick={onAcknowledge}>{t.acknowledge}</button>
+      <small>{t.acknowledgeHelp}</small>
+    </div>}
+    {!complete && checkIn.done.length > 0 && <ul className="partner-activities">
       {checkIn.done.map((activity) => <li key={activity}>{messages[locale].tasks[activity][0]}</li>)}
     </ul>}
-    <h3>{t.partnerUploads}</h3>
-    {error ? <p role="alert">{t.uploadsUnavailable}</p> : !uploads ? <p role="status">{t.loadingUploads}</p> : uploads.length === 0 ? <p>{t.noUploads}</p> :
-      <ul className="partner-uploads">{uploads.map((item) => <PartnerMessageItem key={item.id} item={item} locale={locale} scope={scope} />)}</ul>}
-    {checkIn.acknowledged ? <p className="share-confirmation" role="status">{t.acknowledged}</p> : !archived && complete &&
-      <button type="button" disabled={busy || error || !uploads} onClick={onAcknowledge}>{t.acknowledge}</button>}
+    {error && <small role="status">{t.uploadsUnavailable}</small>}
+    {uploads && uploads.length > 0 && <div className="partner-shared">
+      <h3>{t.partnerUploads}</h3>
+      <ul className="partner-uploads">{uploads.map((item) => <PartnerMessageItem key={item.id} item={item} locale={locale} scope={scope} />)}</ul>
+    </div>}
   </section>;
 }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { prepareAudioPlayback } from './audio-session';
 import { deletePartnerMessage, listPartnerMessages, listPartnerThreads, readPartnerMedia, sendPartnerMessage, type PartnerMessage, type PartnerThreadInfo } from './firebase';
 import type { Locale } from './plan';
-import { PartnerAttachment } from './PartnerAttachment';
 import { threadMessages } from './thread-messages';
 
 type CycleKey = { programId: string; planId: string; cycleId: string };
@@ -122,14 +121,13 @@ function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thre
   </>;
 }
 
-export function PartnerThread({ programId, planId, cycleId, locale, activePair, focusRequest, focusPair }: CycleKey & {
-  locale: Locale; activePair: string | null; focusRequest?: number; focusPair?: string;
+export function PartnerThread({ programId, planId, cycleId, locale, activePair, shared, focusRequest, focusPair }: CycleKey & {
+  locale: Locale; activePair: string | null; shared: number; focusRequest?: number; focusPair?: string;
 }) {
   const t = threadMessages[locale];
   const [threads, setThreads] = useState<PartnerThreadInfo[]>([]);
   const [selected, setSelected] = useState('');
   const [open, setOpen] = useState(false);
-  const [shared, setShared] = useState(0);
   const summary = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -150,21 +148,14 @@ export function PartnerThread({ programId, planId, cycleId, locale, activePair, 
     if (focusRequest && target) { setSelected(target); setOpen(true); summary.current?.focus(); }
   }, [focusRequest, target]);
   const thread = threads.find((item) => item.id === selected) ?? threads[0];
-  const current = threads.find((item) => item.id === activePair && item.expiry === null);
   if (!thread) return null;
-  return <>
-    {current && <PartnerAttachment key={current.id} locale={locale} partnerName={current.name} onSend={async (kind, mime, base64) => {
-      await sendPartnerMessage({ programId, planId, cycleId, pairId: current.id, kind, mime, base64 });
-      setShared((count) => count + 1);
-    }} />}
-    <details className="private-thread" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary ref={summary}>{t.title}</summary>
-      {open && <>
-        {threads.length > 1 && <label>{t.choose}<select value={thread.id} onChange={(event) => setSelected(event.target.value)}>
-          {threads.map((item) => <option key={item.id} value={item.id}>{item.name ?? t.unnamed} · {item.expiry === null ? t.current : t.former}</option>)}
-        </select></label>}
-        <Conversation key={thread.id} scope={{ programId, planId, cycleId }} thread={thread} locale={locale} shared={shared} />
-      </>}
-    </details>
-  </>;
+  return <details className="private-thread" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary ref={summary}>{t.title}</summary>
+    {open && <>
+      {threads.length > 1 && <label>{t.choose}<select value={thread.id} onChange={(event) => setSelected(event.target.value)}>
+        {threads.map((item) => <option key={item.id} value={item.id}>{item.name ?? t.unnamed} · {item.expiry === null ? t.current : t.former}</option>)}
+      </select></label>}
+      <Conversation key={thread.id} scope={{ programId, planId, cycleId }} thread={thread} locale={locale} shared={shared} />
+    </>}
+  </details>;
 }

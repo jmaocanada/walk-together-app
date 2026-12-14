@@ -23,7 +23,8 @@ Start with one administrator and two participants completing one cycle with fict
 - Use the super user code for the administrator. Create a fictional season with a cycle that covers today, a second plan that starts within 14 days, and a later third plan. Confirm the landing page shows the first two plans. Reuse the participant code for two fictional accounts on separate devices. Check English and Simplified Chinese throughout.
 - Have both participants join the same plan and pairing group. Verify the pending state, the partner's display name, the pairing notification, and partner acknowledgment of a check-in.
 - Suggest a prayer call time on one phone, then confirm it on the other. Open a chat notification and verify it leads to the correct cycle.
-- From **Share your memorization**, take a fictional photo and record a short audio sample. Preview each before sending. Complete the three activities, then use **Review partner check-in** from the other account’s notification to view the photo, play the recording, and acknowledge the check-in. Deny microphone permission once and check the file upload fallback.
+- Check off the three activities without adding media. Open **Review partner check-in** from the other account’s notification and select **I’ve seen this check-in**. Verify the sender can see that their partner confirmed it.
+- Under **Your check-in**, expand **Add a photo or recording (optional)**. Take a fictional photo and record a short audio sample. Preview each before sending. Open the other participant’s check-in to view and play the media. Deny microphone permission once and check the file upload fallback.
 - Delete one sent attachment for both accounts. Reassign one participant with a third fictional account and verify the old chat is read-only for the original pair and hidden from the replacement. Use the emulator suite to verify expiry and cleanup without waiting 30 days.
 
 ## Hosted staging setup
