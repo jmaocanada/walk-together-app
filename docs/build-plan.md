@@ -10,7 +10,7 @@ Review this plan alongside the [product specification](product-spec.md). Each in
 | 4. Enrollment, pairing, and check-ins | Implement idempotent enrollment, same-group matching, pending status, administrator reassignment, the pair's check-in view, and the notification inbox. | Concurrent enrollments never create duplicate matches. Test odd counts, plan and church isolation, the different-partner preference, reassignment history, and one assignment notification per recipient. Confirm the user and assigned partner see the intended check-in state. |
 | 5. Reports and Scripture text | Add organization-scoped completion reports and live GetBible lookup for the public-domain English and Simplified Chinese editions. Show text in participant cycles and admin previews. | Fixtures verify denominators and rollups, including pending, late enrollment, withdrawal, and zero eligible participants. Verify multi-passage display, attribution, and reference fallback during provider failure. |
 | 6. Partner chat and media | After reviewing privacy and access rules, add scheduling chat and image/audio sharing against Firestore and Storage emulators. Test camera, upload, recording, deliberate send, playback, notification, and cleanup. | Both original participants can use the content under the agreed policy. Signed-out users, unrelated users, replacement partners, and admins outside that pair are denied direct document and object access, including known paths. Check upload failure, deletion, permission denial, and real-device recording behavior. |
-| 7. Release preparation | Prepare the local HTTPS walkthrough and prioritize current cycle work on the participant overview. Follow with separate hosted staging settings, email authentication, scheduled cleanup, and pilot support procedures. | Run the full invitation-to-acknowledgment flow on hosted staging with fictional accounts. Verify access rules, deletion and retention, email links, and phone flows before using live data. |
+| 7. Release preparation | Prepare the local HTTPS walkthrough and prioritize current cycle work on the participant overview. Deploy dedicated staging with email authentication, Canadian SMS signup, scheduled cleanup, and a staging reset command. | Run the full invitation-to-acknowledgment flow on hosted staging. Verify access rules, deletion and retention, email links, and sign-in on the intended phones before using live data. |
 
 For increments that touch Firebase, test signed-out access, incomplete onboarding, owners, assigned partners, unrelated participants, admin-only and dual-role accounts, and membership in a different organization. Cover both reads and writes, including list queries and trusted backend authorization. Keep credentials, real identities, media, and emulator exports out of Git. Use branches and pull requests for shared work.
 
@@ -18,14 +18,15 @@ For increments that touch Firebase, test signed-out access, incomplete onboardin
 
 ### Before a church pilot
 
-1. Approve a separate Firebase staging project and billing. Configure HTTPS Hosting, Auth, Firestore, Functions, and Storage. Wire the staging app to those services, retain the invitation gate, and schedule media cleanup.
-2. Run the [pilot walkthrough](staging-pilot.md) with fictional accounts on the intended phones. Verify delivered verification and password reset emails, role access, private media, reassignment, and retention on staging.
-3. Confirm the exact Ephesians cycle dates and the preferred English and Simplified Chinese editions. The local preview uses GetBible’s public-domain World English Bible and Simplified Chinese Union Version. Assign owners for account support, privacy requests, and participant withdrawals.
+The dedicated Firebase staging project is live. The maintainer verified real SMS signup, and hosted smoke tests covered phone signup, returning sign-in, and invitation enforcement.
+
+1. Run the full [pilot walkthrough](staging-pilot.md) with fictional profiles and content on the intended phones. Verify delivered verification and password reset emails, role access, private media, reassignment, and retention on staging.
+2. Confirm the exact Ephesians cycle dates and the preferred English and Simplified Chinese editions. The app uses GetBible’s World English Bible and Simplified Chinese Union Version. Assign owners for account support, privacy requests, and participant withdrawals.
 
 ### Later features
 
 - Add Google, Apple, and Microsoft sign-in and provider linking, with invitation enforcement during onboarding.
-- Add opt-in web push notifications if the pilot needs them. SMS and email reminders follow separately from account verification emails.
+- Add opt-in web push notifications if the pilot needs them. SMS and email reminders follow separately from authentication texts and emails.
 - Add small group preferences for matching after confirming how the congregation wants to collect and use that information.
 - Add organization setup and switching for additional churches. Verify isolation of memberships, invitations, schedules, reports, and private media before onboarding a second church.
 

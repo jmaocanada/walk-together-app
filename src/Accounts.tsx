@@ -1,14 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged,
-  sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut, type User,
+  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, RecaptchaVerifier,
+  sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signInWithPhoneNumber,
+  signOut, type ConfirmationResult, type User,
 } from 'firebase/auth';
 import { accountMessages, type AccountText } from './account-messages';
-import { auth, checkInvitation, getAccount, issueInvite, redeemInvite, register, revokeInvite, updateDisplayName, type Account, type InvitationSet } from './firebase';
+import { auth, checkInvitation, getAccount, isStaging, issueInvite, phoneAuthEnabled, redeemInvite, register,
+  registerPhone, revokeInvite, updateDisplayName, type Account, type InvitationSet } from './firebase';
 import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
 import { Reports } from './Reports';
+
+const emailAction = isStaging ? { url: window.location.origin } : undefined;
 
 function message(error: unknown, t: AccountText) {
   const code = (error as { code?: string } | null)?.code;
@@ -23,12 +27,19 @@ function message(error: unknown, t: AccountText) {
     case 'invalid-email': return t.invalidEmail;
     case 'invalid-password': return t.weakPassword;
     case 'email-taken': return t.emailTaken;
+    case 'invalid-phone-number': return t.invalidSmsPhone;
+    case 'phone-auth-unavailable': return t.smsUnavailable;
   }
   switch (code) {
     case 'auth/invalid-credential': case 'auth/user-not-found': case 'auth/wrong-password': return t.credentials;
     case 'auth/email-already-in-use': return t.emailTaken;
     case 'auth/weak-password': return t.weakPassword;
-    case 'auth/too-many-requests': case 'functions/resource-exhausted': return t.tryLater;
+    case 'auth/invalid-phone-number': return t.invalidSmsPhone;
+    case 'auth/invalid-verification-code': return t.invalidSmsCode;
+    case 'auth/code-expired': case 'auth/session-expired': return t.expiredSmsCode;
+    case 'auth/admin-restricted-operation': return t.smsSignInUnavailable;
+    case 'auth/operation-not-allowed': return t.smsUnavailable;
+    case 'auth/too-many-requests': case 'auth/quota-exceeded': case 'functions/resource-exhausted': return t.tryLater;
     default: return t.unavailable;
   }
 }
@@ -62,19 +73,117 @@ function fields(event: FormEvent<HTMLFormElement>) {
   return (name: string) => String(data.get(name) ?? '');
 }
 
-function SignIn({ locale }: { locale: Locale }) {
+function RememberDevice({ label, remember = true }: { label: string; remember?: boolean }) {
+  return <label className="remember"><input name="remember" type="checkbox" defaultChecked={remember} />{label}</label>;
+}
+
+function PhoneCodeForm({ locale, invitation, onChangeInvite, onBack }: {
+  locale: Locale; invitation?: string; onChangeInvite?: () => void; onBack: () => void;
+}) {
   const t = accountMessages[locale];
-  const [mode, setMode] = useState<'signIn' | 'register' | 'reset'>('signIn');
-  const [email, setEmail] = useState('');
-  const [confirmedCode, setConfirmedCode] = useState('');
   const action = useAction(t);
-  const checkingInvite = mode === 'register' && !confirmedCode;
+  const [phone, setPhone] = useState('');
+  const [remember, setRemember] = useState(true);
+  const [challenge, setChallenge] = useState<ConfirmationResult>();
+  const input = useRef<HTMLInputElement>(null);
+  const captcha = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { input.current?.focus(); }, [challenge]);
+
+  return <form onSubmit={(event) => {
+    const value = fields(event);
+    void action.run(async () => {
+      if (challenge) {
+        await challenge.confirm(value('smsCode'));
+        return;
+      }
+      const digits = phone.trim().replace(/[\s().-]/g, '');
+      const phoneNumber = /^\d{10}$/.test(digits) ? `+1${digits}` : digits;
+      if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) throw new Error('invalid-phone-number');
+      auth.languageCode = locale;
+      const keepSession = Boolean(value('remember'));
+      setRemember(keepSession);
+      await setPersistence(auth, keepSession ? browserLocalPersistence : browserSessionPersistence);
+      if (invitation) await registerPhone({ code: invitation, phoneNumber });
+      if (!captcha.current) throw new Error('phone-auth-unavailable');
+      const verifier = new RecaptchaVerifier(auth, captcha.current, { size: 'invisible' });
+      try {
+        const confirmation = await signInWithPhoneNumber(auth, phoneNumber, verifier);
+        setPhone(phoneNumber);
+        setChallenge(confirmation);
+      } finally {
+        verifier.clear();
+      }
+    });
+  }}>
+    {challenge ? <>
+      <p role="status">{t.smsCodeSent} <bdi>{phone}</bdi></p>
+      <label key="code">{t.smsCode}<input ref={input} name="smsCode" type="text" inputMode="numeric"
+        autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} /></label>
+      <button disabled={action.busy}>{t.verifySmsCode}</button>
+      <button type="button" className="secondary" disabled={action.busy} onClick={() => {
+        setChallenge(undefined);
+        action.clearFeedback();
+      }}>{t.changePhoneOrResend}</button>
+    </> : <>
+      <label key="phone">{t.mobilePhone}<input ref={input} name="mobilePhone" type="tel" autoComplete="tel"
+        value={phone} onChange={(event) => setPhone(event.target.value)} required maxLength={32} /></label>
+      <small>{t.smsPhoneHelp}</small>
+      {isStaging && <small>{t.smsNotice}</small>}
+      <RememberDevice label={t.remember} remember={remember} />
+      <button disabled={action.busy}>{t.sendSmsCode}</button>
+    </>}
+    <div ref={captcha} />
+    <button type="button" className="secondary" disabled={action.busy} onClick={onBack}>{t.useEmail}</button>
+    {onChangeInvite && <button type="button" className="secondary" disabled={action.busy} onClick={onChangeInvite}>{t.changeInvite}</button>}
+    {action.feedback}
+  </form>;
+}
+
+function InvitationEntry({ locale }: { locale: Locale }) {
+  const t = accountMessages[locale];
+  const [confirmedCode, setConfirmedCode] = useState('');
+  const [byPhone, setByPhone] = useState(false);
+  const action = useAction(t);
+  const emailInput = useRef<HTMLInputElement>(null);
+  function changeInvite() {
+    setConfirmedCode('');
+    setByPhone(false);
+    action.clearFeedback();
+  }
+  useEffect(() => {
+    if (confirmedCode) emailInput.current?.focus();
+  }, [confirmedCode, byPhone]);
+
   return (
-    <section className="card account-panel">
-      <h1>{t[mode]}</h1>
-      <p>{t.local}</p>
-      {mode === 'register' && <p>{checkingInvite ? t.registerHelp : t.inviteConfirmed}</p>}
-      {checkingInvite ? <form key="check-invite" onSubmit={(event) => {
+    <section className="card account-panel entry-invitation" aria-labelledby="invitation-heading">
+      <h2 id="invitation-heading">{t.register}</h2>
+      <p>{confirmedCode ? t.inviteConfirmed : t.registerHelp}</p>
+      {confirmedCode && byPhone ? <PhoneCodeForm locale={locale} invitation={confirmedCode}
+        onChangeInvite={changeInvite} onBack={() => setByPhone(false)} />
+        : confirmedCode ? <form key="register" onSubmit={(event) => {
+        const value = fields(event);
+        const email = value('email').trim();
+        const password = value('password');
+        void action.run(async () => {
+          auth.languageCode = locale;
+          await setPersistence(auth, value('remember') ? browserLocalPersistence : browserSessionPersistence);
+          await register({ code: confirmedCode, email, password });
+          const result = await signInWithEmailAndPassword(auth, email, password);
+          await sendEmailVerification(result.user, emailAction);
+        });
+      }}>
+        <label>{t.email}<input ref={emailInput} name="email" type="email" autoComplete="section-register email" required /></label>
+        <label>{t.password}<input name="password" type="password" autoComplete="section-register new-password" minLength={6} maxLength={128} required /></label>
+        <RememberDevice label={t.remember} />
+        <button disabled={action.busy}>{t.register}</button>
+        {phoneAuthEnabled && <button type="button" className="secondary" disabled={action.busy} onClick={() => {
+          setByPhone(true);
+          action.clearFeedback();
+        }}>{t.usePhone}</button>}
+        <button type="button" className="secondary" disabled={action.busy} onClick={changeInvite}>{t.changeInvite}</button>
+        {action.feedback}
+      </form> : <form key="invite" onSubmit={(event) => {
         const code = fields(event)('code');
         void action.run(async () => {
           await checkInvitation({ code });
@@ -84,52 +193,66 @@ function SignIn({ locale }: { locale: Locale }) {
         <label>{t.code}<CodeInput name="code" /></label>
         <button disabled={action.busy}>{t.checkInvite}</button>
         {action.feedback}
-      </form> : <form key={mode} onSubmit={(event) => {
-        const value = fields(event);
-        void action.run(async () => {
-          auth.languageCode = locale;
-          if (mode === 'reset') {
-            try {
-              await sendPasswordResetEmail(auth, email.trim());
-            } catch (error) {
-              if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error;
-            }
-            action.setNotice('resetSent');
-            return;
-          }
-          await setPersistence(auth, value('remember') ? browserLocalPersistence : browserSessionPersistence);
-          if (mode === 'register') {
-            await register({ code: confirmedCode, email: email.trim(), password: value('password') });
-            const result = await signInWithEmailAndPassword(auth, email.trim(), value('password'));
-            await sendEmailVerification(result.user);
-          } else {
-            await signInWithEmailAndPassword(auth, email.trim(), value('password'));
-          }
-        });
-      }}>
-        <label>{t.email}<input name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-        {mode !== 'reset' && <>
-          <label>{t.password}<input name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={mode === 'register' ? 6 : undefined} maxLength={mode === 'register' ? 128 : undefined} required /></label>
-          <label className="remember"><input name="remember" type="checkbox" defaultChecked />{t.remember}</label>
-        </>}
-        <button disabled={action.busy}>{t[mode]}</button>
-        {action.feedback}
       </form>}
-      <div className="account-links">
-        {mode === 'register' && confirmedCode && <button type="button" className="secondary" disabled={action.busy} onClick={() => {
-          setConfirmedCode('');
-          action.clearFeedback();
-        }}>{t.changeInvite}</button>}
-        {(['signIn', 'register', 'reset'] as const).filter((item) => item !== mode).map((item) => (
-          <button type="button" className="secondary" key={item} disabled={action.busy} onClick={() => {
-            setMode(item);
-            setConfirmedCode('');
-            action.clearFeedback();
-          }}>{t[item]}</button>
-        ))}
-      </div>
     </section>
   );
+}
+
+function SignIn({ locale }: { locale: Locale }) {
+  const t = accountMessages[locale];
+  const [reset, setReset] = useState(false);
+  const [byPhone, setByPhone] = useState(false);
+  const [email, setEmail] = useState('');
+  const action = useAction(t);
+  const title = reset ? t.reset : t.signIn;
+  return <section className="card account-panel entry-sign-in" aria-labelledby="sign-in-heading">
+    <h2 id="sign-in-heading">{title}</h2>
+    {byPhone ? <PhoneCodeForm locale={locale} onBack={() => setByPhone(false)} /> : <form key={reset ? 'reset' : 'sign-in'} onSubmit={(event) => {
+      const value = fields(event);
+      void action.run(async () => {
+        auth.languageCode = locale;
+        if (reset) {
+          try {
+            await sendPasswordResetEmail(auth, email.trim(), emailAction);
+          } catch (error) {
+            if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error;
+          }
+          action.setNotice(isStaging ? 'resetEmailSent' : 'resetSent');
+          return;
+        }
+        await setPersistence(auth, value('remember') ? browserLocalPersistence : browserSessionPersistence);
+        await signInWithEmailAndPassword(auth, email.trim(), value('password'));
+      });
+    }}>
+      <label>{t.email}<input name="email" type="email" autoComplete="section-signin email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+      {!reset && <>
+        <label>{t.password}<input name="password" type="password" autoComplete="section-signin current-password" required /></label>
+        <RememberDevice label={t.remember} />
+      </>}
+      <button disabled={action.busy}>{title}</button>
+      {phoneAuthEnabled && !reset && <button type="button" className="secondary" disabled={action.busy} onClick={() => {
+        setByPhone(true);
+        action.clearFeedback();
+      }}>{t.usePhone}</button>}
+      <button type="button" className="secondary" disabled={action.busy} onClick={() => {
+        setReset(!reset);
+        action.clearFeedback();
+      }}>{reset ? t.backToSignIn : t.forgotPassword}</button>
+      {action.feedback}
+    </form>}
+  </section>;
+}
+
+function SignedOutHome({ locale }: { locale: Locale }) {
+  const t = accountMessages[locale];
+  return <>
+    <h1 className="entry-heading">{t.welcome}</h1>
+    <p className="entry-note">{isStaging ? t.staging : t.local}</p>
+    <div className="entry-grid">
+      <InvitationEntry locale={locale} />
+      <SignIn locale={locale} />
+    </div>
+  </>;
 }
 
 function CodeInput({ name, optional = false }: { name: string; optional?: boolean }) {
@@ -143,7 +266,7 @@ function VerifyEmail({ user, locale, onVerified }: { user: User; locale: Locale;
   return (
     <section className="card account-panel">
       <h1>{t.verify}</h1>
-      <p>{t.verifyHelp}</p>
+      <p>{isStaging ? t.verifyInbox : t.verifyHelp}</p>
       <div className="account-links">
         <button type="button" disabled={action.busy} onClick={() => void action.run(async () => {
           await user.reload();
@@ -153,7 +276,7 @@ function VerifyEmail({ user, locale, onVerified }: { user: User; locale: Locale;
         })}>{t.verified}</button>
         <button type="button" className="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
           auth.languageCode = locale;
-          await sendEmailVerification(user);
+          await sendEmailVerification(user, emailAction);
           action.setNotice('verificationSent');
         })}>{t.resend}</button>
       </div>
@@ -180,11 +303,12 @@ function InviteForm({ user, locale, account, hasInvitation, onRedeemed, onLocale
       {hasInvitation ? <details><summary>{t.changeInvite}</summary><label>{t.replacementCode}<CodeInput name="code" optional /></label></details>
         : <label>{t.code}<CodeInput name="code" /></label>}
       {!account && <>
-        <label>{t.email}<input type="email" value={user.email ?? ''} readOnly /></label>
+        {user.email && <label>{t.email}<input type="email" value={user.email} readOnly /></label>}
         <label>{t.displayName}<input name="displayName" autoComplete="name" required maxLength={60} aria-describedby="onboarding-name-help" /></label>
         <small id="onboarding-name-help">{t.displayNameHelp}</small>
-        <label>{t.phone}<input name="phone" type="tel" required autoComplete="tel" maxLength={32} aria-describedby="phone-help" /></label>
-        <small id="phone-help">{t.phoneHelp}</small>
+        <label>{t.phone}<input name="phone" type="tel" required autoComplete="tel" maxLength={32}
+          defaultValue={user.phoneNumber ?? ''} readOnly={Boolean(user.phoneNumber)} aria-describedby="phone-help" /></label>
+        <small id="phone-help">{user.phoneNumber ? t.verifiedPhoneHelp : t.phoneHelp}</small>
         <label>{t.group}<select name="group" defaultValue="" required>
           <option value="" disabled>{t.chooseGroup}</option>
           <option value="brothers">{t.brothers}</option><option value="sisters">{t.sisters}</option>
@@ -313,9 +437,11 @@ export function Accounts(props: AccountProps) {
   const t = accountMessages[props.locale];
   const [session, setSession] = useState<{ user: User; verified: boolean } | null>();
   const action = useAction(t);
-  useEffect(() => onAuthStateChanged(auth, (user) => setSession(user ? { user, verified: user.emailVerified } : null)), []);
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setSession(user ? { user, verified: user.emailVerified || Boolean(user.phoneNumber && !user.email) } : null);
+  }), []);
   if (session === undefined) return <p role="status">{t.loading}</p>;
-  if (!session) return <SignIn locale={props.locale} />;
+  if (!session) return <SignedOutHome locale={props.locale} />;
   return <>
     <div className="sign-out">
       <button type="button" className="secondary" disabled={action.busy} onClick={() => void action.run(() => signOut(auth))}>{t.signOut}</button>

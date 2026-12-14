@@ -1,6 +1,6 @@
 # Walk Together staging pilot
 
-Start with one administrator and two participants completing one cycle with fictional accounts and content. The local HTTPS preview is for checking phone behavior with the emulators. The hosted staging project will cover real email delivery and Firebase configuration.
+Start with one administrator and two participants completing one cycle with fictional profiles and content. Use the local HTTPS preview for emulator testing, or use [hosted staging](https://walk-together-pilot-2027.web.app/) for verification emails and Canadian SMS.
 
 ## Local HTTPS preview on a phone
 
@@ -28,10 +28,71 @@ Start with one administrator and two participants completing one cycle with fict
 
 ## Hosted staging setup
 
-- Choose an approved Firebase project ID for staging and keep production on a separate project. Keep Node.js 22 as the Cloud Functions runtime. Use the local runtime for development and run a Node 22 check before the first deployment. [Supported Functions runtimes](https://firebase.google.com/docs/functions/manage-functions#set_nodejs_version)
-- Confirm who owns the project and billing. Approve Blaze before provisioning Functions and Storage. [Functions setup](https://firebase.google.com/docs/functions/get-started) · [Storage billing](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024)
-- Add a staging web build that uses explicit Firebase web configuration. Keep the current emulator build on the demo project. Configure Hosting, a separate Storage bucket and server identity, and scheduled retention cleanup. Keep direct Firestore and Storage access denied and repeat the access checks with staging identities.
-- Start with email/password and verified email. Enforce the invitation requirement at the Firebase project level by disabling end-user account creation and allowing the trusted registration function to create accounts. Verify both the invited flow and the rejection of direct sign-up. Add Google, Apple and Microsoft after their invitation flow and provider setup are ready. [Firebase account creation controls](https://firebase.google.com/docs/auth/users)
-- Before involving the congregation, have the ministry lead confirm the 2027 schedule and Scripture editions. Assign owners for invitation and account support and privacy requests.
+**Walk Together Staging** uses the dedicated Firebase project `walk-together-pilot-2027` and the HTTPS site at [walk-together-pilot-2027.web.app](https://walk-together-pilot-2027.web.app/). To prepare a staging build, sign in to the Firebase CLI and run these commands from the project folder.
 
-The current server only accepts emulator requests and its Storage helper only uses the emulator bucket. The hosted configuration and server changes must be in place before a staging link can support sign-in and sharing.
+```powershell
+npm.cmd run staging:config
+npm.cmd run build:staging
+```
+
+The staging build writes to `dist-staging` and connects to the registered cloud app. The regular `npm.cmd run build` and local HTTPS preview continue to use the emulators.
+
+Before the first deployment, approve the billing account and enable Blaze for Functions and Storage. Provision default Firestore and Storage in the chosen locations, set up the Functions service account, and keep Node.js 22 as the cloud runtime. Check the staging bucket’s retention and soft delete settings before treating a reset as irreversible. [Functions setup](https://firebase.google.com/docs/functions/get-started) · [Storage billing](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024) · [Cloud Storage soft delete](https://cloud.google.com/storage/docs/soft-delete)
+
+Enable Email/Password in Firebase Auth and disable end-user account creation in Authentication settings. The invitation-checked Functions endpoint creates the account through the Admin SDK. Confirm `walk-together-pilot-2027.web.app` is an authorized domain and use Firebase’s verification and password reset templates. The hosted app sends both through Firebase Auth to the inbox. Check on a real test address and verify that direct signup fails before inviting pilot users. [Firebase account creation controls](https://firebase.google.com/docs/auth/users) · [Firebase verification emails](https://firebase.google.com/docs/auth/web/manage-users#send_a_user_a_verification_email)
+
+After approval and provisioning, build the staging bundle and deploy using the dedicated config:
+
+```powershell
+npm.cmd exec -- firebase deploy --config firebase.staging.json --project walk-together-pilot-2027
+```
+
+This deploy includes the Firestore and Storage rules and the scheduled partner content cleanup. Check the complete role and media access rules with staging identities. Before involving the congregation, confirm the 2027 schedule and Scripture editions and assign owners for account support and privacy requests.
+
+### Test phone signup on hosted staging
+
+1. Open the staging site while signed out. Enter a valid invitation in **Create account**, select **Check invitation**, then choose **Use phone number**.
+2. Enter a Canadian mobile number you can access and select **Send text code**. Enter the six-digit code from the text and finish the profile. The verified number is filled in and kept private. Email and password are optional because phone sign-in has its own verification.
+3. Reload to check the saved session. Sign out, then use **Sign in → Use phone number** to return to the same account. On a shared device, clear **Remember me on this device** when signing in.
+
+The maintainer confirmed real SMS signup on a phone. Hosted smoke tests also verified returning sign-in, invitation redemption, and rejection of direct phone signup using fictional test numbers.
+
+#### Deploy with phone signup enabled
+
+The dedicated project has the **Phone** provider enabled, a Canada-only SMS region policy, and the staging site authorized for Firebase Auth. Keep end-user account creation disabled so that the invitation-checked backend creates new accounts. Firebase uses reCAPTCHA before sending a text. [Firebase web phone authentication](https://firebase.google.com/docs/auth/web/phone-auth)
+
+Keep `WALK_TOGETHER_PHONE_AUTH_ENABLED=true` in the ignored Functions configuration file `functions/.env.walk-together-pilot-2027`. Run the following after approving the staging deployment.
+
+```powershell
+$env:VITE_ENABLE_PHONE_AUTH = 'true'
+npm.cmd run build:staging
+npm.cmd exec -- firebase deploy --config firebase.staging.json --project walk-together-pilot-2027 --only functions,hosting
+```
+
+Deploy Functions and Hosting together when changing signup or sign-in. For changes to Firestore or Storage rules, use the full deployment command above.
+
+## Reset hosted staging
+
+The operator commands use Google Application Default Credentials with access to the dedicated staging project. Use `gcloud auth application-default login` with the appropriate Google account, or point the current shell at the credential file created by the Firebase CLI. On Windows with one Firebase CLI account, run the following from PowerShell. [Application Default Credentials setup](https://cloud.google.com/docs/authentication/provide-credentials-adc)
+
+```powershell
+$credentialFiles = @(Get-ChildItem (Join-Path $env:APPDATA 'firebase') -File -Filter '*_application_default_credentials.json')
+if ($credentialFiles.Count -ne 1) { throw 'Choose the credentials for the staging project operator.' }
+$env:GOOGLE_APPLICATION_CREDENTIALS = $credentialFiles[0].FullName
+$env:GOOGLE_CLOUD_QUOTA_PROJECT = 'walk-together-pilot-2027'
+```
+
+Preview what would be cleared:
+
+```powershell
+npm.cmd run staging:reset -- walk-together-pilot-2027
+```
+
+Stop active testers before applying a reset. Repeating the exact project ID confirms the removal of the staging Auth users, Walk Together Firestore records, and active partner uploads.
+
+```powershell
+npm.cmd run staging:reset -- walk-together-pilot-2027 --confirm walk-together-pilot-2027
+npm.cmd run staging:bootstrap -- walk-together-pilot-2027
+```
+
+The bootstrap command generates a fresh set of role codes. Testers should sign out of any old session and register again with fictional profile details. To reset the local preview instead, restart the emulator suite without importing data and run `npm.cmd run emulators:bootstrap`.

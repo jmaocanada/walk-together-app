@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { prepareAudioPlayback } from './audio-session';
 import { deletePartnerMessage, listPartnerMessages, listPartnerThreads, readPartnerMedia, sendPartnerMessage, type PartnerMessage, type PartnerThreadInfo } from './firebase';
 import type { Locale } from './plan';
 import { PartnerAttachment } from './PartnerAttachment';
@@ -22,10 +23,11 @@ export function PartnerMessageItem({ item, scope, locale, busy, onDelete }: {
   return <li className="partner-message">
     <small>{item.mine ? t.sender : t.partner} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(item.createdAt)}</small>
     {item.kind === 'text' ? <p>{item.text}</p> : source ? (
-      item.kind === 'photo' ? <img src={source} alt={t.photoTitle} /> : <audio src={source} controls preload="none" />
+      item.kind === 'photo' ? <img src={source} alt={t.photoTitle} /> : <audio src={source} controls preload="none" onPlay={prepareAudioPlayback} />
     ) : <button type="button" className="secondary" disabled={loading || busy} onClick={async () => {
       setLoading(true);
       setFailed(false);
+      if (item.kind === 'audio') prepareAudioPlayback();
       try {
         const { data } = await readPartnerMedia({ ...scope, id: item.id });
         if (active.current) {

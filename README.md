@@ -27,11 +27,13 @@ Open the URL that Vite prints. To test on a phone, connect it to the same truste
 
 ### Try invitation-only onboarding
 
-1. `emulators:bootstrap` prints three seven-character codes. Use **Super user** for the first account that needs both roles. Select **Create account**, validate the code, and enter a fictional email such as `volunteer@example.test` and a test password.
+1. `emulators:bootstrap` prints three seven-character codes. Use **Super user** for the first account that needs both roles. Enter the code in the **Create account** card and choose **Check invitation**. Then enter a fictional email such as `volunteer@example.test` and a test password. Existing users use the separate **Sign in** card.
 2. Open the verification link printed in the emulator PowerShell window **on the PC**. Back in the app, select **I’ve verified my email**.
 3. Enter a fictional display name and contact number such as `416-555-0101`, choose Brothers or Sisters and a preferred language, and complete onboarding. The invitation is already linked to the new account.
 4. Switch to **Administrator** and choose **Create three invitation codes**. Every set includes **Participant**, **Administrator only**, and **Super user** (both roles). Each code can be reused for 30 days after issuance, unless an administrator revokes it. Use the participant code for multiple accounts in separate browser profiles or devices. A participant-only account should see an access message at `/admin`.
 5. Reload after sign-in to check the selected language and session. For a shared device, clear **Remember me on this device** at sign-in. To try password reset, request a reset link and open the link printed by the emulator on the PC.
+
+To try phone signup, check an invitation and select **Use phone number**. Enter a fictional mobile number such as `416-555-0123`, then choose **Send text code**. The Auth emulator prints the six-digit code in the emulator terminal on the PC. Enter that code on either device and finish your profile. The app fills in the verified number. Use **Sign in → Use phone number** if you sign out and want to return. The emulator sends no real texts. [Firebase Auth emulator](https://firebase.google.com/docs/emulator-suite/connect_auth#emulated_phone_authentication)
 
 Run `npm.cmd run build` to check types and build the UI. While the emulators are running, run `npm.cmd run test:onboarding` to verify permissions and invitation behavior. Tests add fictional records to the emulators. Account and invitation data reset when the suite stops unless imported separately.
 
@@ -91,6 +93,6 @@ The [first build increment](docs/build-plan.md#first-iteration-handoff) is a loc
 
 ## Volunteer workflow
 
-See the [release preparation guide](docs/staging-pilot.md) for the local HTTPS phone preview and the two-person pilot script. The [build plan](docs/build-plan.md#remaining-work) tracks pilot requirements and later features.
+The [hosted pilot](https://walk-together-pilot-2027.web.app/) supports email and Canadian SMS signup with an invitation. See the [staging guide](docs/staging-pilot.md) for the phone walkthrough, HTTPS preview, deployment, and reset commands. The [build plan](docs/build-plan.md#remaining-work) tracks the remaining pilot checks and later features.
 
 Use a branch and pull request for each change. Describe what changed and how you verified it. For interface changes, check both languages and a phone-sized viewport. Confirm Firebase setup changes with the maintainers who operate the hosted environment.
