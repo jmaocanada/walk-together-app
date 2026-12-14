@@ -1,5 +1,7 @@
 const { getStorage } = require('firebase-admin/storage');
+const { getApp } = require('firebase-admin/app');
 const { projectId } = require('./invitations.cjs');
+const staging = require('./staging-target.json');
 
 const archiveWindow = 30 * 86_400_000;
 
@@ -9,10 +11,11 @@ function expiresAt(pair, program) {
 }
 
 function mediaBucket() {
-  if (!process.env.FIREBASE_STORAGE_EMULATOR_HOST && !process.env.STORAGE_EMULATOR_HOST) {
-    throw new Error('Storage emulator is required.');
-  }
-  return getStorage().bucket(`${projectId}.appspot.com`);
+  const activeProject = getApp().options.projectId;
+  const emulated = process.env.FIREBASE_STORAGE_EMULATOR_HOST || process.env.STORAGE_EMULATOR_HOST;
+  if (emulated && activeProject === projectId) return getStorage().bucket(`${projectId}.appspot.com`);
+  if (!emulated && activeProject === staging.projectId) return getStorage().bucket(staging.storageBucket);
+  throw new Error('Storage target is outside Walk Together staging or the local demo.');
 }
 
 function mediaObject(ref) {

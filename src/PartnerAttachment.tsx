@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { beginAudioCapture, prepareAudioPlayback } from './audio-session';
 import type { Locale } from './plan';
 import { threadMessages } from './thread-messages';
 
@@ -42,7 +43,10 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
 }) {
   const t = threadMessages[locale];
   const [preview, setPreview] = useState<Preview>();
-  const [error, setError] = useState<'fileError' | 'micError' | 'emptyRecording' | 'sendError'>();
+  const [error, setError] = useState<'fileError' | 'micError' | 'micUnavailable' | 'emptyRecording' | 'sendError'>();
+  const [inputs, setInputs] = useState<MediaDeviceInfo[]>([]);
+  const [inputId, setInputId] = useState('');
+  const [recordedWith, setRecordedWith] = useState('');
   const [startedAt, setStartedAt] = useState<number>();
   const [seconds, setSeconds] = useState(0);
   const [processing, setProcessing] = useState(false);
@@ -53,6 +57,7 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
   const holdTimer = useRef<number | undefined>(undefined);
   const held = useRef(false);
   const recordingRequest = useRef(false);
+  const releaseAudioCapture = useRef<(() => void) | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const photo = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLInputElement>(null);
@@ -70,6 +75,7 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
       const current = recorder.current;
       if (current && current.state !== 'inactive') current.stop();
       current?.stream.getTracks().forEach((track) => track.stop());
+      releaseAudioCapture.current?.();
     };
   }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
@@ -78,6 +84,25 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
     const elapsed = window.setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 250);
     return () => window.clearInterval(elapsed);
   }, [startedAt]);
+  useEffect(() => {
+    if (!canRecord) return;
+    let mounted = true;
+    const devices = navigator.mediaDevices;
+    const refresh = () => {
+      void listInputs().then((available) => { if (mounted) setInputs(available); });
+    };
+    refresh();
+    devices.addEventListener('devicechange', refresh);
+    return () => { mounted = false; devices.removeEventListener('devicechange', refresh); };
+  }, [canRecord]);
+
+  async function listInputs() {
+    try {
+      return (await navigator.mediaDevices.enumerateDevices()).filter((device) =>
+        device.kind === 'audioinput' && device.label && device.deviceId
+        && device.deviceId !== 'default' && device.deviceId !== 'communications');
+    } catch { return []; }
+  }
 
   function audioPreview(blob: Blob) {
     const mime = blob.type.split(';')[0];
@@ -89,6 +114,7 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
 
   async function choose(file: File, kind: 'photo' | 'audio') {
     setProcessing(true);
+    setRecordedWith('');
     setSent(false);
     setError(undefined);
     try {
@@ -104,6 +130,7 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
     intent.current++;
     window.clearTimeout(timer.current);
     if (recorder.current?.state === 'recording') recorder.current.stop();
+    else if (!recorder.current) releaseAudioCapture.current?.();
   }
 
   async function start() {
@@ -112,11 +139,25 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
     const request = ++intent.current;
     setSent(false);
     setError(undefined);
+    setRecordedWith('');
     setProcessing(true);
+    const release = beginAudioCapture();
+    releaseAudioCapture.current = release;
     let stream: MediaStream | undefined;
+    function finishCapture() {
+      stream?.getTracks().forEach((track) => track.stop());
+      release();
+      if (releaseAudioCapture.current === release) releaseAudioCapture.current = null;
+    }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!active.current || request !== intent.current) { stream.getTracks().forEach((track) => track.stop()); return; }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        autoGainControl: { ideal: true },
+        ...(inputId ? { deviceId: { exact: inputId } } : {}),
+      } });
+      if (!active.current || request !== intent.current) { finishCapture(); return; }
+      const track = stream.getAudioTracks()[0];
+      setRecordedWith(track?.label ?? '');
+      void listInputs().then((available) => { if (active.current) setInputs(available); });
       const mimeType = audioTypes.find((type) => MediaRecorder.isTypeSupported(type));
       const capture = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32_000 } : undefined);
       recorder.current = capture;
@@ -130,7 +171,7 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
       };
       capture.onstop = () => {
         recorder.current = null;
-        capture.stream.getTracks().forEach((track) => track.stop());
+        finishCapture();
         window.clearTimeout(timer.current);
         if (!active.current) return;
         setStartedAt(undefined);
@@ -142,10 +183,15 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
       setSeconds(0);
       setStartedAt(Date.now());
       timer.current = window.setTimeout(stop, 60_000);
-    } catch {
+    } catch (failure) {
       recorder.current = null;
-      stream?.getTracks().forEach((track) => track.stop());
-      if (active.current) setError('micError');
+      finishCapture();
+      if (active.current && request === intent.current) {
+        const name = (failure as { name?: string })?.name;
+        const disconnected = inputId && (name === 'NotFoundError' || name === 'OverconstrainedError');
+        if (disconnected) setInputId('');
+        setError(disconnected ? 'micUnavailable' : 'micError');
+      }
     } finally {
       recordingRequest.current = false;
       if (active.current) setProcessing(false);
@@ -172,7 +218,10 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
         }} />)}
     {preview ? <div className="attachment-preview">
       <strong>{preview.kind === 'photo' ? t.previewPhoto : t.previewAudio}</strong>
-      {preview.kind === 'photo' ? <img src={preview.url} alt={t.photoTitle} /> : <audio src={preview.url} controls preload="metadata" />}
+      {preview.kind === 'photo' ? <img src={preview.url} alt={t.photoTitle} /> : <>
+        {recordedWith && <small>{t.recordedWith(recordedWith)}</small>}
+        <audio src={preview.url} controls preload="metadata" onPlay={prepareAudioPlayback} />
+      </>}
       <div className="share-actions">
         <button type="button" disabled={sending} onClick={async () => {
           setSending(true);
@@ -211,6 +260,13 @@ export function PartnerAttachment({ locale, partnerName, onSend }: {
       </div>
       {recording ? <p className="recording-status" role="status">{t.recording} <span aria-hidden="true">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span></p>
         : <small>{canRecord ? t.holdHelp : t.secure}</small>}
+      {canRecord && (inputs.length > 1 || Boolean(inputId)) && <label>{t.microphone}
+        <select disabled={disabled} value={inputId} onChange={(event) => { setInputId(event.target.value); setError(undefined); }}>
+          <option value="">{t.defaultMicrophone}</option>
+          {inputId && !inputs.some((input) => input.deviceId === inputId) && <option value={inputId}>{t.disconnectedMicrophone}</option>}
+          {inputs.map((input) => <option key={input.deviceId} value={input.deviceId}>{input.label}</option>)}
+        </select>
+      </label>}
       <div className="share-files">
         <button type="button" disabled={disabled} onClick={() => photo.current?.click()}>{t.uploadPhoto}</button>
         <button type="button" disabled={disabled} onClick={() => audio.current?.click()}>{t.uploadAudio}</button>

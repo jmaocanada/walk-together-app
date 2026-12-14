@@ -80,6 +80,7 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
       assert.deepEqual((await call('redeemInvite', profile, idToken)).result?.roles, ['participant']);
     }
     assert.equal((await call('checkInvitation', { code: signupCode })).result?.valid, true);
+    await checkPhoneOnboarding(issued.codes);
 
     const code = signupCode;
     const consumed = (await redeem(code, participant.token)).result;
@@ -119,6 +120,56 @@ test('emulator onboarding, schedules, pairing, and access rules', { timeout: 180
     await deleteApp(app);
   }
 });
+
+async function checkPhoneOnboarding(codes) {
+  const auth = getAuth(app);
+  const phoneNumber = '+12025550187';
+  const registration = { code: codes.user, phoneNumber };
+  const api = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:';
+  const lookup = () => auth.getUserByPhoneNumber(phoneNumber);
+  await assert.rejects(lookup(), { code: 'auth/user-not-found' });
+  try {
+    assert.equal((await call('registerPhone', { ...registration, code: '' })).error?.message, 'invalid-invite');
+    await assert.rejects(lookup(), { code: 'auth/user-not-found' });
+    assert.equal((await call('registerPhone', registration)).result?.ready, true);
+    const { uid } = await lookup();
+    assert.equal((await call('registerPhone', { ...registration, code: codes.both })).result?.ready, true);
+    assert.equal((await lookup()).uid, uid);
+
+    const signInByPhone = async (checkInvalidCode = false) => {
+      const { sessionInfo } = await post(`${api}sendVerificationCode?key=demo`, { phoneNumber });
+      const response = await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/verificationCodes`);
+      const { verificationCodes } = await response.json();
+      const verification = verificationCodes.find((entry) => entry.sessionInfo === sessionInfo);
+      assert(verification, 'the emulator generated a text code');
+      const verify = (code) => post(`${api}signInWithPhoneNumber?key=demo`, { sessionInfo, code });
+      if (checkInvalidCode) {
+        const wrongCode = verification.code === '000000' ? '111111' : '000000';
+        assert.equal((await verify(wrongCode)).error?.message, 'INVALID_CODE');
+      }
+      const { idToken, localId } = await verify(verification.code);
+      assert(idToken, 'the verified phone account can sign in');
+      assert.equal(localId, uid);
+      return idToken;
+    };
+    const token = await signInByPhone(true);
+    assert.deepEqual((await call('getAccount', {}, token)).result, { account: null, hasInvitation: true });
+    const account = (await call('redeemInvite', profile, token)).result;
+    assert.deepEqual(account, { roles: ['participant'], profile: { ...profile, phone: phoneNumber, email: null } });
+    assert.equal((await call('issueInvite', {}, token)).error?.message, 'admin-required');
+    assert.deepEqual((await call('getAccount', {}, await signInByPhone())).result, { account, hasInvitation: false });
+  } finally {
+    const user = await lookup().catch((error) => {
+      if (error.code === 'auth/user-not-found') return null;
+      throw error;
+    });
+    if (user) await Promise.all([
+      ...['members', 'registrations', 'redemptionLimits'].map((name) => church.collection(name).doc(user.uid).delete()),
+      church.collection('invites').doc(inviteId(codes.user)).collection('redemptions').doc(user.uid).delete(),
+      auth.deleteUser(user.uid),
+    ]);
+  }
+}
 
 async function checkReports(admin, participant, outsider) {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Toronto', dateStyle: 'short' }).format(new Date());

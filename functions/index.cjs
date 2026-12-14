@@ -3,30 +3,48 @@ const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { projectId, organizationId, inviteId, createInviteBatch } = require('./invitations.cjs');
+const staging = require('./staging-target.json');
+const { sweepPartnerContent } = require('./partner-retention.cjs');
 const programEndpoints = require('./programs.cjs');
 const participationEndpoints = require('./participation.cjs');
 const reportEndpoints = require('./reports.cjs');
 const scriptureEndpoints = require('./scripture-text.cjs');
 const partnerEndpoints = require('./partner-sharing.cjs');
 
-initializeApp({ projectId });
+const local = process.env.FUNCTIONS_EMULATOR === 'true';
+const phoneAuthEnabled = local || process.env.WALK_TOGETHER_PHONE_AUTH_ENABLED === 'true';
+const app = local ? initializeApp({ projectId }) : initializeApp();
 const db = getFirestore();
-const organization = db.collection('organizations').doc(organizationId);
+const organization = db.collection('organizations').doc(local ? organizationId : staging.organizationId);
 
-function requireEmulators() {
-  if (process.env.FUNCTIONS_EMULATOR !== 'true' || !process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
-    throw new HttpsError('failed-precondition', 'local-only');
-  }
+function requireAppEnvironment() {
+  const firestore = process.env.FIRESTORE_EMULATOR_HOST;
+  const auth = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const storage = process.env.FIREBASE_STORAGE_EMULATOR_HOST || process.env.STORAGE_EMULATOR_HOST;
+  if (local && firestore && auth) return;
+  if (!local && !firestore && !auth && !storage && app.options.projectId === staging.projectId) return;
+  throw new HttpsError('failed-precondition', 'environment-unavailable');
 }
 
 function verifiedUser(request) {
-  requireEmulators();
+  requireAppEnvironment();
   if (!request.auth) throw new HttpsError('unauthenticated', 'sign-in-required');
-  if (!request.auth.token.email_verified || typeof request.auth.token.email !== 'string') {
+  const { token } = request.auth;
+  if (!verifiedEmail(token) && !verifiedPhone(token)) {
     throw new HttpsError('permission-denied', 'verify-email');
   }
   return request.auth;
+}
+
+function verifiedEmail(token) {
+  return token.email_verified && typeof token.email === 'string' ? token.email : null;
+}
+
+function verifiedPhone(token) {
+  return token.firebase?.sign_in_provider === 'phone' && typeof token.phone_number === 'string'
+    ? token.phone_number : null;
 }
 
 function memberRef(uid) {
@@ -67,7 +85,7 @@ function recordAttempt(transaction, limiter, snapshot, limit) {
 }
 
 async function checkRegistration(request, uid) {
-  requireEmulators();
+  requireAppEnvironment();
   if (request.auth) throw new HttpsError('failed-precondition', 'already-signed-in');
   const id = inviteId(readCode(request.data?.code));
   const invite = organization.collection('invites').doc(id);
@@ -96,10 +114,24 @@ exports.register = onCall(async (request) => {
   if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
     throw new HttpsError('invalid-argument', 'invalid-password');
   }
+  return createInvitedUser(request, { email, password });
+});
+
+exports.registerPhone = onCall(async (request) => {
+  if (!phoneAuthEnabled) throw new HttpsError('failed-precondition', 'phone-auth-unavailable');
+  const phoneNumber = request.data?.phoneNumber;
+  if (typeof phoneNumber !== 'string' || !/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
+    throw new HttpsError('invalid-argument', 'invalid-phone-number');
+  }
+  await createInvitedUser(request, { phoneNumber });
+  return { ready: true };
+});
+
+async function createInvitedUser(request, attributes) {
   const uid = randomUUID();
   await checkRegistration(request, uid);
   try {
-    await getAuth().createUser({ uid, email, password });
+    await getAuth().createUser({ uid, ...attributes });
   } catch (error) {
     // Keep the account's invitation link if Auth created the account before a transient failure.
     const created = await getAuth().getUser(uid).catch((failure) => {
@@ -109,10 +141,13 @@ exports.register = onCall(async (request) => {
     if (created) return { created: true };
     await registrationRef(uid).delete();
     if (error.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'email-taken');
+    // Continue to SMS verification for an existing number without changing its pending invitation or roles.
+    if (attributes.phoneNumber && error.code === 'auth/phone-number-already-exists') return { created: false };
+    if (error.code === 'auth/invalid-phone-number') throw new HttpsError('invalid-argument', 'invalid-phone-number');
     throw new HttpsError('internal', 'account-creation-failed');
   }
   return { created: true };
-});
+}
 
 function readDisplayName(value) {
   const displayName = typeof value === 'string' ? value.trim().normalize('NFC') : '';
@@ -122,13 +157,14 @@ function readDisplayName(value) {
   return displayName;
 }
 
-function readProfile(data, email) {
-  const phone = typeof data.phone === 'string' ? data.phone.trim().replace(/[\s().-]/g, '') : '';
+function readProfile(data, token) {
+  const contact = typeof data.phone === 'string' ? data.phone.trim().replace(/[\s().-]/g, '') : '';
+  const phone = verifiedPhone(token) ?? contact;
   if (!/^\+?[0-9]{7,15}$/.test(phone) || !['brothers', 'sisters'].includes(data.group)
     || !['en', 'zh-CN'].includes(data.locale)) {
     throw new HttpsError('invalid-argument', 'invalid-profile');
   }
-  return { email, phone, group: data.group, locale: data.locale, displayName: readDisplayName(data.displayName) };
+  return { email: verifiedEmail(token), phone, group: data.group, locale: data.locale, displayName: readDisplayName(data.displayName) };
 }
 
 exports.updateDisplayName = onCall(async (request) => {
@@ -172,7 +208,7 @@ exports.redeemInvite = onCall(async (request) => {
     recordAttempt(transaction, limiter, attempts, 10);
     if (!usableInvite(grant)) return null;
 
-    const profile = current?.profile ?? readProfile(request.data ?? {}, token.email);
+    const profile = current?.profile ?? readProfile(request.data ?? {}, token);
     const roles = [...new Set([...(current?.roles ?? []), ...grant.roles])];
     transaction.set(member, { profile, roles });
     if (!priorRedemption.exists) transaction.create(redemption, { redeemedAt: Date.now() });
@@ -207,3 +243,8 @@ Object.assign(exports, participationEndpoints(db, organization, requireAdmin, ve
 Object.assign(exports, reportEndpoints(db, organization, requireAdmin));
 Object.assign(exports, scriptureEndpoints(organization, verifiedUser, memberRef, requireAdmin));
 Object.assign(exports, partnerEndpoints(db, organization, verifiedUser, memberRef));
+
+exports.cleanupStagingPartnerContent = onSchedule({ schedule: 'every 1 hours', maxInstances: 1 }, async () => {
+  requireAppEnvironment();
+  if (!local) await sweepPartnerContent(db);
+});

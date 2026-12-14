@@ -11,18 +11,26 @@ type Role = 'participant' | 'admin';
 export type Group = 'brothers' | 'sisters';
 export type Account = {
   roles: Role[];
-  profile: { email: string; phone: string; group: Group; locale: Locale; displayName?: string };
+  profile: { email: string | null; phone: string; group: Group; locale: Locale; displayName?: string };
 };
 
-const app = initializeApp({ projectId: 'demo-walk-together', apiKey: 'demo-walk-together' });
+export const isStaging = import.meta.env.MODE === 'staging';
+export const phoneAuthEnabled = !isStaging || import.meta.env.VITE_ENABLE_PHONE_AUTH === 'true';
+const app = initializeApp(isStaging ? {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+} : { projectId: 'demo-walk-together', apiKey: 'demo-walk-together' });
 export const auth = getAuth(app);
-connectAuthEmulator(auth, window.location.origin, { disableWarnings: true });
+if (!isStaging) connectAuthEmulator(auth, window.location.origin, { disableWarnings: true });
 // The dev server proxies callables to the local emulator over the page's origin.
-const functions = getFunctions(app, `${window.location.origin}/demo-walk-together/us-central1`);
+const functions = getFunctions(app, isStaging ? 'us-central1' : `${window.location.origin}/demo-walk-together/us-central1`);
 
 export const getAccount = httpsCallable<void, { account: Account | null; hasInvitation: boolean }>(functions, 'getAccount');
 export const checkInvitation = httpsCallable<{ code: string }, { valid: boolean }>(functions, 'checkInvitation');
 export const register = httpsCallable<{ code: string; email: string; password: string }, { created: boolean }>(functions, 'register');
+export const registerPhone = httpsCallable<{ code: string; phoneNumber: string }, { ready: boolean }>(functions, 'registerPhone');
 export const redeemInvite = httpsCallable<{ code: string; phone?: string; group?: string; locale?: Locale; displayName?: string }, Account>(functions, 'redeemInvite');
 export const updateDisplayName = httpsCallable<{ displayName: string }, { displayName: string }>(functions, 'updateDisplayName');
 export const issueInvite = httpsCallable<void, InvitationSet>(functions, 'issueInvite');

@@ -7,6 +7,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:staging": "tsc --noEmit && vite build --mode staging",
+    "staging:config": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/staging-web-config.ps1",
+    "staging:reset": "node functions/staging-operations.cjs reset",
+    "staging:bootstrap": "node functions/staging-operations.cjs bootstrap",
     "emulators:bootstrap": "node functions/bootstrap.cjs",
     "emulators:cleanup": "node functions/cleanup-partner-content.cjs",
     "test:onboarding": "node --test scripts/onboarding.test.cjs",
