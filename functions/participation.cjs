@@ -210,6 +210,7 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         transaction.set(proposalRef, next);
         transaction.create(inbox(enrollment.partner).doc(noticeId), {
           kind: `call-${next.status}`, programId: scope.programId, planId: scope.planId, cycleId: cycle.id, createdAt: now, read: false,
+          threadId: enrollment.pairId,
         });
         return callView(next, uid);
       });

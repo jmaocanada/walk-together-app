@@ -88,6 +88,7 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .role-bar .view-links { display: flex; gap: .3rem; }
 .role-bar .view-links a { display: inline-flex; align-items: center; min-height: 32px; padding: .2rem .45rem; font-size: .78rem; }
 .account-page > h1 { margin-top: .8rem; }
+.device-settings { display: grid; gap: .75rem; justify-items: start; }
 .invite-result { display: grid; gap: .4rem; background: #e8efe5; padding: .8rem; border-radius: .5rem; }
 .invite-result code { user-select: all; overflow-wrap: anywhere; }
 .account-panel [role="alert"] { color: #852c20; }

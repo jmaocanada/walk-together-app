@@ -20,6 +20,7 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
   const [notices, setNotices] = useState<PairNotice[]>([]);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(() => new URLSearchParams(window.location.search).has('inbox'));
   const update = useRef(0);
   useEffect(() => {
     let active = true;
@@ -46,7 +47,7 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
       setNotices((previous) => previous.map((item) => item.id === id ? { ...item, read: true } : item));
     } catch { setError(true); } finally { setBusy(false); }
   }
-  return <details className="card account-panel pairing-inbox">
+  return <details className="card account-panel pairing-inbox" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
     <summary>{t.inbox} <span role="status">{t.unread(unread)}</span></summary>
     {error && <p role="alert">{t.unavailable}</p>}
     {!visibleNotices.length && !error && <p>{t.emptyInbox}</p>}

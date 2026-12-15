@@ -16,7 +16,7 @@ export type Account = {
 
 export const isStaging = import.meta.env.MODE === 'staging';
 export const phoneAuthEnabled = !isStaging || import.meta.env.VITE_ENABLE_PHONE_AUTH === 'true';
-const app = initializeApp(isStaging ? {
+export const app = initializeApp(isStaging ? {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
@@ -28,6 +28,8 @@ if (!isStaging) connectAuthEmulator(auth, window.location.origin, { disableWarni
 const functions = getFunctions(app, isStaging ? 'us-central1' : `${window.location.origin}/demo-walk-together/us-central1`);
 
 export const getAccount = httpsCallable<void, { account: Account | null; hasInvitation: boolean }>(functions, 'getAccount');
+export const registerPushDevice = httpsCallable<{ token: string; locale: Locale }, { id: string }>(functions, 'registerPushDevice');
+export const unregisterPushDevice = httpsCallable<{ id: string }, { removed: boolean }>(functions, 'unregisterPushDevice', { timeout: 8000 });
 export const checkInvitation = httpsCallable<{ code: string }, { valid: boolean }>(functions, 'checkInvitation');
 export type TermsAcceptance = { version: string; locale: Locale; accepted: true };
 type Registration = { code: string; terms: TermsAcceptance };
