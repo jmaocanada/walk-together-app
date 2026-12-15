@@ -13,6 +13,7 @@ const participationEndpoints = require('./participation.cjs');
 const reportEndpoints = require('./reports.cjs');
 const scriptureEndpoints = require('./scripture-text.cjs');
 const partnerEndpoints = require('./partner-sharing.cjs');
+const pushEndpoints = require('./push-notifications.cjs');
 
 const local = process.env.FUNCTIONS_EMULATOR === 'true';
 const phoneAuthEnabled = local || process.env.WALK_TOGETHER_PHONE_AUTH_ENABLED === 'true';
@@ -261,6 +262,8 @@ Object.assign(exports, participationEndpoints(db, organization, requireAdmin, ve
 Object.assign(exports, reportEndpoints(db, organization, requireAdmin));
 Object.assign(exports, scriptureEndpoints(organization, verifiedUser, memberRef, requireAdmin));
 Object.assign(exports, partnerEndpoints(db, organization, verifiedUser, memberRef));
+Object.assign(exports, pushEndpoints(db, organization, verifiedUser, memberRef,
+  !local && app.options.projectId === staging.projectId && process.env.WALK_TOGETHER_PUSH_ENABLED === 'true'));
 
 exports.cleanupStagingPartnerContent = onSchedule({ schedule: 'every 1 hours', maxInstances: 1 }, async () => {
   requireAppEnvironment();

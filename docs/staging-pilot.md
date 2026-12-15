@@ -79,6 +79,16 @@ Before inviting the congregation, confirm the ministry operator, privacy contact
 
 Use the emulator to verify an unchecked box after invitation validation and that signup stays blocked until acceptance. A successful registration has an entry at `organizations/{organizationId}/termsAcceptances/{uid}/versions/{version}`, with the version, locale, and Firestore server timestamp. Normal client accounts cannot read or write these entries. The staging reset removes them with the test organization’s other records. Earlier accounts keep their existing sign-in access, and acceptance is recorded only when a person explicitly agrees in the new registration flow.
 
+### Install and test device notifications
+
+On Android, use Chrome’s **Install app** or **Add to Home screen** command. On iPhone or iPad running iOS or iPadOS 16.4 or later, open the site in Safari, tap **Share → Add to Home Screen**, then open the installed app and sign in. In the participant view, choose **Menu → Device notifications → Enable notifications**. The local emulator receives in-app notices and can test installation and the offline screen. Live device alerts need the authorized staging setup below. [Apple Web Push](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers)
+
+After maintainer approval, confirm that the FCM HTTP v1 and FCM Registration APIs are enabled in the dedicated staging project. In **Firebase project settings → Cloud Messaging → Web Push certificates**, generate or use the project’s Web Push key pair. Copy its public VAPID key. Verify that the Functions runtime service account can send FCM messages. [Firebase web setup](https://firebase.google.com/docs/cloud-messaging/web/get-started) · [Firebase messaging permissions](https://firebase.google.com/docs/projects/iam/permissions)
+
+Set `WALK_TOGETHER_PUSH_ENABLED=true` in the ignored `functions/.env.walk-together-pilot-2027` file. Refresh the app configuration with `npm.cmd run staging:config` to include the Firebase sender ID. Set `$env:VITE_FIREBASE_VAPID_KEY` to the public key in PowerShell before running the staging build. Keep the SMS build flag if SMS signup is enabled. Deploy Functions and Hosting together to publish the inbox trigger and service worker.
+
+Using two paired test accounts, enable alerts on the receiving phone, then background the app. Check that a self check-in, private chat, and call proposal each deliver a notification and that tapping it opens the inbox. Check that notifications stop after opt-out or sign-out. The service worker caches only the public offline fallback. Firebase Cloud Messaging has no per-message charge. Functions and Firestore usage count against the project’s existing allowances. [Firebase pricing](https://firebase.google.com/pricing)
+
 ## Reset hosted staging
 
 The operator commands use Google Application Default Credentials with access to the dedicated staging project. Use `gcloud auth application-default login` with the appropriate Google account, or point the current shell at the credential file created by the Firebase CLI. On Windows with one Firebase CLI account, run the following from PowerShell. [Application Default Credentials setup](https://cloud.google.com/docs/authentication/provide-credentials-adc)

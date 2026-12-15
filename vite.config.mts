@@ -9,6 +9,10 @@ export default defineConfig(({ mode }) => {
     || env.VITE_FIREBASE_APP_ID !== staging.webAppId || !env.VITE_FIREBASE_API_KEY)) {
     throw new Error('Load the dedicated Walk Together Firebase web configuration before building staging.');
   }
+  if (mode === 'staging' && env.VITE_FIREBASE_VAPID_KEY
+    && env.VITE_FIREBASE_MESSAGING_SENDER_ID !== staging.webAppId.split(':')[1]) {
+    throw new Error('Refresh the staging web configuration to get the matching Firebase Messaging sender ID.');
+  }
   const { WALK_TOGETHER_TLS_CERT: certificate, WALK_TOGETHER_TLS_KEY: key } =
     env;
   if (Boolean(certificate) !== Boolean(key)) {

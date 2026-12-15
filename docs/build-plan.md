@@ -26,7 +26,7 @@ The dedicated Firebase staging project is live. The maintainer verified real SMS
 ### Later features
 
 - Add Google, Apple, and Microsoft sign-in and provider linking, with invitation enforcement during onboarding.
-- Add opt-in web push notifications if the pilot needs them. SMS and email reminders follow separately from authentication texts and emails.
+- Verify installation and opt-in web push on the pilot iPhone and Android devices. SMS and email reminders follow separately from authentication texts and emails.
 - Add small group preferences for matching after confirming how the congregation wants to collect and use that information.
 - Add organization setup and switching for additional churches. Verify isolation of memberships, invitations, schedules, reports, and private media before onboarding a second church.
 

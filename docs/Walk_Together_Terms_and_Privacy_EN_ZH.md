@@ -2,9 +2,9 @@
 
 **Terms of Use and Privacy Notice | 使用条款与隐私说明**
 
-Pilot version 1.1 applies when accepted. The church or ministry that issued your invitation operates the pilot. Its ministry coordinator is your first contact for privacy and account requests.
+Pilot version 1.2 applies when accepted. The church or ministry that issued your invitation operates the pilot. Its ministry coordinator is your first contact for privacy and account requests.
 
-试用版 1.1 自您接受之日起适用。发出邀请的教会或事工负责运营试用项目。有关隐私及账号的请求，请先联系该事工的协调同工。
+试用版 1.2 自您接受之日起适用。发出邀请的教会或事工负责运营试用项目。有关隐私及账号的请求，请先联系该事工的协调同工。
 
 ## English
 
@@ -29,6 +29,8 @@ You can see your own check-ins. Your assigned partner can see your display name,
 ### 5. Service providers
 
 We use Google Firebase and Google Cloud to host the app, handle sign-in, run the backend, and store records. Google receives the phone number used for SMS authentication and may store and use it to prevent spam and abuse across Google services. Google may process information outside Canada, including in the United States, where it may be subject to local laws. The app requests Scripture text from a Bible provider using the chosen passage and translation.
+
+If you enable device notifications, we use a Firebase Cloud Messaging registration token and your language preference to send alerts to that device through its browser or operating system. Alerts indicate the type of update. Names, chat content, and proposed call times stay inside the app. You can turn off notifications from the app menu or your device settings.
 
 ### 6. How long we keep information
 
@@ -63,6 +65,8 @@ Contact the ministry coordinator who gave you your invitation to ask about priva
 ### 5. 服务提供商
 
 我们使用 Google Firebase 和 Google Cloud 来托管应用、处理登录、运行后端，以及存储记录。Google 会收到用于短信验证的手机号码，可能保存并使用该号码，以防止 Google 各项服务中的垃圾信息和滥用。Google 可能在加拿大境外（包括美国）处理信息，信息可能受当地法律约束。应用会使用所选经文位置和译本向圣经服务提供商请求经文。
+
+如果您开启设备通知，我们会使用 Firebase Cloud Messaging 的设备注册令牌及您的语言偏好，通过浏览器或设备系统向该设备发送通知。通知会提示更新类型。姓名、私聊内容和建议的通话时间仅在应用内显示。您可通过应用菜单或设备设置关闭通知。
 
 ### 6. 保存期限
 

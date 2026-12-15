@@ -352,6 +352,7 @@ async function checkParticipation(admin, adminOnly) {
     assert.equal((await updateCall(b, 'cancel', 4)).result.status, 'canceled');
     const callNotices = (await notices(b)).filter((item) => item.kind.startsWith('call-'));
     assert.deepEqual(callNotices.map((item) => item.kind).sort(), ['call-accepted', 'call-proposed']);
+    assert.equal(callNotices.find((item) => item.kind === 'call-proposed')?.threadId, own.pairId);
     assert(callNotices.every((item) => item.cycleId === cycleId && !Object.hasOwn(item, 'startsAt')));
     const sendMessage = (person, kind, extra = {}, pairId = own.pairId) => call('sendPartnerMessage', { ...scope, pairId, kind, ...extra }, person.token);
     const listMessages = (person, pairId = own.pairId) => call('listPartnerMessages', { ...scope, pairId }, person.token);

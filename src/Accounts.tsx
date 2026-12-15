@@ -9,6 +9,8 @@ import { accountMessages, type AccountText } from './account-messages';
 import { auth, checkInvitation, getAccount, isStaging, issueInvite, phoneAuthEnabled, redeemInvite, register,
   registerPhone, revokeInvite, updateDisplayName, type Account, type InvitationSet, type TermsAcceptance } from './firebase';
 import { TermsConsent, TermsNotice } from './TermsNotice';
+import { InstallSettings, PushSettings } from './AppDeviceSettings';
+import { pushConfigured, pushEnabled, registerPush, stopPush } from './push';
 import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
@@ -393,7 +395,7 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
   );
 }
 
-type AccountPage = 'home' | 'profile' | 'invite' | 'terms' | 'history';
+type AccountPage = 'home' | 'profile' | 'invite' | 'terms' | 'history' | 'install' | 'notifications';
 type AccountProps = { locale: Locale; onLocale: (locale: Locale) => void; onPreferred: (locale: Locale) => void;
   menuTarget: HTMLElement | null; children: (uid: string, history: boolean, onHome: () => void) => ReactNode };
 type MenuProps = { page: AccountPage; onPage: (page: AccountPage) => void; onSignOut?: () => void };
@@ -423,6 +425,8 @@ function AccountMenu({ target, locale, page, onPage, onSignOut, member, particip
       {member && <button type="button" onClick={() => choose('profile')}>{t.profile}</button>}
       {participant && <button type="button" onClick={() => choose('history')}>{t.history}</button>}
       {member && <button type="button" onClick={() => choose('invite')}>{t.addInvitation}</button>}
+      <button type="button" onClick={() => choose('install')}>{t.installApp}</button>
+      {participant && <button type="button" onClick={() => choose('notifications')}>{t.deviceNotifications}</button>}
       <button type="button" onClick={() => choose('terms')}>{t.termsTitle}</button>
       {onSignOut && <button type="button" onClick={() => { choose('home'); onSignOut(); }}>{t.signOut}</button>}
     </div>
@@ -447,6 +451,10 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
   const [hasInvitation, setHasInvitation] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  const isParticipant = account?.roles.includes('participant') ?? false;
+  useEffect(() => {
+    if (isParticipant && pushConfigured && pushEnabled(user.uid)) void registerPush(user.uid, locale).catch(() => {});
+  }, [isParticipant, locale, user.uid]);
   useEffect(() => {
     let active = true;
     getAccount().then(({ data }) => {
@@ -459,10 +467,13 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
   }, [attempt, onPreferred]);
 
   const onHome = () => onPage('home');
+  const install = page === 'install'
+    ? <AccountPanel title={t.installApp} locale={locale} onHome={onHome}><InstallSettings locale={locale} /></AccountPanel>
+    : null;
   if (account === undefined) return <>
     <AccountMenu target={menuTarget} locale={locale} page={page} onPage={onPage} onSignOut={onSignOut} />
     {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={locale} onHome={onHome}><TermsNotice locale={locale} /></AccountPanel>
-      : <section className="card account-panel">
+      : install ?? <section className="card account-panel">
         {loadError != null ? <><p role="alert">{message(loadError, t)}</p><button type="button" onClick={() => { setLoadError(null); setAttempt(attempt + 1); }}>{t.retry}</button></> : <p role="status">{t.loading}</p>}
       </section>}
   </>;
@@ -472,11 +483,10 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
   if (!account) return <>
     <AccountMenu target={menuTarget} locale={locale} page={page} onPage={onPage} onSignOut={onSignOut} />
     {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={locale} onHome={onHome}><TermsNotice locale={locale} /></AccountPanel>
-      : <section className="card account-panel"><h1>{t.onboarding}</h1>{inviteForm}</section>}
+      : install ?? <section className="card account-panel"><h1>{t.onboarding}</h1>{inviteForm}</section>}
   </>;
 
   const isAdmin = account.roles.includes('admin');
-  const isParticipant = account.roles.includes('participant');
   const adminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin';
   const showWorkspace = adminRoute || !isParticipant;
   return <>
@@ -488,7 +498,10 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
         <a href="/admin" aria-current={showWorkspace ? 'page' : undefined}>{t.admin}</a>
       </nav>}
     </div>
-    {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={locale} onHome={onHome}><TermsNotice locale={locale} /></AccountPanel>
+    {install ?? (page === 'terms' ? <AccountPanel title={t.termsTitle} locale={locale} onHome={onHome}><TermsNotice locale={locale} /></AccountPanel>
+      : page === 'notifications' && isParticipant ? <AccountPanel title={t.deviceNotifications} locale={locale} onHome={onHome}>
+        <PushSettings locale={locale} uid={user.uid} />
+      </AccountPanel>
       : page === 'profile' ? <AccountPanel title={t.profile} locale={locale} onHome={onHome}>
         <DisplayNameProfile account={account} locale={locale}
           onSaved={(displayName) => setAccount({ ...account, profile: { ...account.profile, displayName } })} />
@@ -496,7 +509,7 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
       : page === 'invite' ? <AccountPanel title={t.addInvitation} locale={locale} onHome={onHome}>{inviteForm}</AccountPanel>
       : page === 'history' && isParticipant ? children(user.uid, true, onHome)
       : showWorkspace ? isAdmin ? <><h1>{t.workspace}</h1><AdminWorkspace locale={locale} /></> : <p role="alert" className="card account-panel">{t.access}</p>
-      : children(user.uid, false, onHome)}
+      : children(user.uid, false, onHome))}
   </>;
 }
 
@@ -509,13 +522,16 @@ export function Accounts(props: AccountProps) {
     setSession(user ? { user, verified: user.emailVerified || Boolean(user.phoneNumber && !user.email) } : null);
   }), []);
   if (session === undefined) return <p role="status">{t.loading}</p>;
-  const onSignOut = session ? () => void action.run(() => signOut(auth)) : undefined;
+  const onSignOut = session ? () => void action.run(async () => {
+    try { await stopPush(session.user.uid); } finally { await signOut(auth); }
+  }) : undefined;
   return <>
     {action.feedback}
     {session?.verified ? <MemberArea key={session.user.uid} user={session.user} {...props}
       page={page} onPage={setPage} onSignOut={onSignOut} /> : <>
       <AccountMenu target={props.menuTarget} locale={props.locale} page={page} onPage={setPage} onSignOut={onSignOut} />
       {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={props.locale} onHome={() => setPage('home')}><TermsNotice locale={props.locale} /></AccountPanel>
+        : page === 'install' ? <AccountPanel title={t.installApp} locale={props.locale} onHome={() => setPage('home')}><InstallSettings locale={props.locale} /></AccountPanel>
         : session ? <VerifyEmail user={session.user} locale={props.locale} onVerified={() => setSession({ ...session, verified: true })} />
         : <SignedOutHome locale={props.locale} />}
     </>}

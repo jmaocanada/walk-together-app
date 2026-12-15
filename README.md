@@ -95,4 +95,6 @@ The [first build increment](docs/build-plan.md#first-iteration-handoff) is a loc
 
 The [hosted pilot](https://walk-together-pilot-2027.web.app/) supports email and Canadian SMS signup with an invitation. See the [staging guide](docs/staging-pilot.md) for the phone walkthrough, HTTPS preview, deployment, and reset commands. The [build plan](docs/build-plan.md#remaining-work) tracks the remaining pilot checks and later features.
 
+Open **Menu → Install app** for Home Screen instructions. Once staging push is enabled, participants can choose **Menu → Device notifications** to receive alerts for partner check-ins, chat messages, and call proposals. The installed app needs a connection to load plans and save check-ins.
+
 Use a branch and pull request for each change. Describe what changed and how you verified it. For interface changes, check both languages and a phone-sized viewport. Confirm Firebase setup changes with the maintainers who operate the hosted environment.
