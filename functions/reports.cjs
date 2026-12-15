@@ -1,16 +1,21 @@
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { churchDay, churchTimeZone } = require('./calendar.cjs');
 
-const activities = ['write', 'recite', 'pray'];
+const { activities, confirmedActivities } = require('./check-ins.cjs');
 
 function counts() {
-  return { eligible: 0, complete: 0, write: 0, recite: 0, pray: 0 };
+  return { eligible: 0, complete: 0, write: 0, recite: 0, pray: 0, confirmed: { write: 0, recite: 0, pray: 0 } };
 }
 
 function sumCycles(cycles) {
   const total = counts();
   for (const cycle of cycles) {
-    for (const key of Object.keys(total)) total[key] += cycle[key];
+    total.eligible += cycle.eligible;
+    total.complete += cycle.complete;
+    for (const activity of activities) {
+      total[activity] += cycle[activity];
+      total.confirmed[activity] += cycle.confirmed[activity];
+    }
   }
   return total;
 }
@@ -40,9 +45,13 @@ function summarizePlan(plan, enrollments, today) {
       total.eligible++;
       if (pairId) total.paired++;
       else total.pending++;
-      const done = records.get(cycle.id)?.done;
-      if (activities.every((activity) => done?.[activity] === true)) total.complete++;
-      for (const activity of activities) if (done?.[activity] === true) total[activity]++;
+      const record = records.get(cycle.id);
+      const confirmed = confirmedActivities(record);
+      if (confirmed.length === activities.length) total.complete++;
+      for (const activity of activities) {
+        if (record?.done?.[activity] === true) total[activity]++;
+        if (confirmed.includes(activity)) total.confirmed[activity]++;
+      }
     }
   }
   const cycles = plan.cycles.map(({ id, start, end }) => ({

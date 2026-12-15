@@ -6,6 +6,7 @@ import { reportMessages } from './report-messages';
 
 const enrollmentMetrics = ['enrolled', 'paired', 'pending'] as const;
 const completionMetrics = ['write', 'recite', 'pray', 'complete'] as const;
+type CompletionMetric = typeof completionMetrics[number];
 
 function ratio(value: number, denominator: number, locale: Locale) {
   const number = new Intl.NumberFormat(locale);
@@ -23,8 +24,19 @@ function Enrollment({ totals, locale }: { totals: EnrollmentTotals; locale: Loca
 function Completion({ totals, locale }: { totals: CompletionTotals; locale: Locale }) {
   const t = reportMessages[locale];
   return <dl aria-label={t.completion} className="report-metrics">
-    {completionMetrics.map((key) => <div key={key}><dt>{t[key]}</dt><dd>{ratio(totals[key], totals.eligible, locale)}</dd></div>)}
+    {completionMetrics.map((key) => <div key={key}><dt>{t[key]}</dt><dd><Metric metric={key} totals={totals} locale={locale} /></dd></div>)}
   </dl>;
+}
+
+function Metric({ metric, totals, locale }: { metric: CompletionMetric; totals: CompletionTotals; locale: Locale }) {
+  const t = reportMessages[locale];
+  if (metric === 'complete') return ratio(totals.complete, totals.eligible, locale);
+  const confirmed = totals.confirmed[metric];
+  return <div className="report-breakdown">
+    <span>{t.selfChecked} {ratio(totals[metric], totals.eligible, locale)}</span>
+    <span>{t.partnerConfirmed} {ratio(confirmed, totals.eligible, locale)}</span>
+    <span>{t.awaiting} {(totals[metric] - confirmed).toLocaleString(locale)}</span>
+  </div>;
 }
 
 export function Reports({ locale }: { locale: Locale }) {
@@ -95,7 +107,7 @@ export function Reports({ locale }: { locale: Locale }) {
               {cycle.upcoming ? <td colSpan={7}>{t.future}</td> : <>
                 <td>{cycle.eligible.toLocaleString(locale)}</td>
                 <td>{cycle.paired.toLocaleString(locale)}</td><td>{cycle.pending.toLocaleString(locale)}</td>
-                {completionMetrics.map((key) => <td key={key}>{ratio(cycle[key], cycle.eligible, locale)}</td>)}
+                {completionMetrics.map((key) => <td key={key}><Metric metric={key} totals={cycle} locale={locale} /></td>)}
               </>}
             </tr>)}</tbody>
           </table>

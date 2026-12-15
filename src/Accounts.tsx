@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, RecaptchaVerifier,
   sendEmailVerification, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signInWithPhoneNumber,
@@ -7,7 +8,7 @@ import {
 import { accountMessages, type AccountText } from './account-messages';
 import { auth, checkInvitation, getAccount, isStaging, issueInvite, phoneAuthEnabled, redeemInvite, register,
   registerPhone, revokeInvite, updateDisplayName, type Account, type InvitationSet, type TermsAcceptance } from './firebase';
-import { TermsConsent } from './TermsNotice';
+import { TermsConsent, TermsNotice } from './TermsNotice';
 import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
@@ -333,10 +334,7 @@ function InviteForm({ user, locale, account, hasInvitation, onRedeemed, onLocale
 function DisplayNameProfile({ account, locale, onSaved }: { account: Account; locale: Locale; onSaved: (name: string) => void }) {
   const t = accountMessages[locale];
   const action = useAction(t);
-  const missingName = !account.profile.displayName;
-  const [open, setOpen] = useState(missingName);
-  return <details className="card account-panel display-name-profile" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>{missingName ? t.displayName : t.profile}</summary>
+  return <>
     <form onSubmit={(event) => {
       const displayName = fields(event)('displayName');
       void action.run(async () => {
@@ -350,7 +348,7 @@ function DisplayNameProfile({ account, locale, onSaved }: { account: Account; lo
       <button disabled={action.busy}>{t.saveName}</button>
       {action.feedback}
     </form>
-  </details>;
+  </>;
 }
 
 function AdminWorkspace({ locale }: { locale: Locale }) {
@@ -395,9 +393,55 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
   );
 }
 
-type AccountProps = { locale: Locale; onLocale: (locale: Locale) => void; onPreferred: (locale: Locale) => void; children: (uid: string) => ReactNode };
+type AccountPage = 'home' | 'profile' | 'invite' | 'terms' | 'history';
+type AccountProps = { locale: Locale; onLocale: (locale: Locale) => void; onPreferred: (locale: Locale) => void;
+  menuTarget: HTMLElement | null; children: (uid: string, history: boolean, onHome: () => void) => ReactNode };
+type MenuProps = { page: AccountPage; onPage: (page: AccountPage) => void; onSignOut?: () => void };
 
-function MemberArea({ user, locale, onLocale, onPreferred, children }: AccountProps & { user: User }) {
+function AccountMenu({ target, locale, page, onPage, onSignOut, member, participant }: MenuProps & {
+  target: HTMLElement | null; locale: Locale; member?: boolean; participant?: boolean;
+}) {
+  const t = accountMessages[locale];
+  const menu = useRef<HTMLDetailsElement>(null);
+  if (!target) return null;
+  function choose(next: AccountPage) {
+    if (menu.current) {
+      menu.current.open = false;
+      menu.current.querySelector('summary')?.focus();
+    }
+    onPage(next);
+  }
+  return createPortal(<details ref={menu} className="account-menu" onKeyDown={(event) => {
+    if (event.key === 'Escape' && menu.current?.open) {
+      menu.current.open = false;
+      menu.current.querySelector('summary')?.focus();
+    }
+  }}>
+    <summary aria-label={t.menu} title={t.menu}><span aria-hidden="true">☰</span></summary>
+    <div className="account-menu-items">
+      {page !== 'home' && <button type="button" onClick={() => choose('home')}>{t.backToApp}</button>}
+      {member && <button type="button" onClick={() => choose('profile')}>{t.profile}</button>}
+      {participant && <button type="button" onClick={() => choose('history')}>{t.history}</button>}
+      {member && <button type="button" onClick={() => choose('invite')}>{t.addInvitation}</button>}
+      <button type="button" onClick={() => choose('terms')}>{t.termsTitle}</button>
+      {onSignOut && <button type="button" onClick={() => { choose('home'); onSignOut(); }}>{t.signOut}</button>}
+    </div>
+  </details>, target);
+}
+
+function AccountPanel({ title, locale, onHome, children }: {
+  title: string; locale: Locale; onHome: () => void; children: ReactNode;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [title]);
+  return <section className="card account-panel account-page">
+    <button className="secondary" type="button" onClick={onHome}>{accountMessages[locale].backToApp}</button>
+    <h1 ref={heading} tabIndex={-1}>{title}</h1>
+    {children}
+  </section>;
+}
+
+function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children, page, onPage, onSignOut }: AccountProps & MenuProps & { user: User }) {
   const t = accountMessages[locale];
   const [account, setAccount] = useState<Account | null>();
   const [hasInvitation, setHasInvitation] = useState(false);
@@ -414,48 +458,66 @@ function MemberArea({ user, locale, onLocale, onPreferred, children }: AccountPr
     return () => { active = false; };
   }, [attempt, onPreferred]);
 
-  if (account === undefined) return <section className="card account-panel">
-    {loadError != null ? <><p role="alert">{message(loadError, t)}</p><button type="button" onClick={() => { setLoadError(null); setAttempt(attempt + 1); }}>{t.retry}</button></> : <p role="status">{t.loading}</p>}
-  </section>;
+  const onHome = () => onPage('home');
+  if (account === undefined) return <>
+    <AccountMenu target={menuTarget} locale={locale} page={page} onPage={onPage} onSignOut={onSignOut} />
+    {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={locale} onHome={onHome}><TermsNotice locale={locale} /></AccountPanel>
+      : <section className="card account-panel">
+        {loadError != null ? <><p role="alert">{message(loadError, t)}</p><button type="button" onClick={() => { setLoadError(null); setAttempt(attempt + 1); }}>{t.retry}</button></> : <p role="status">{t.loading}</p>}
+      </section>}
+  </>;
 
   const inviteForm = <InviteForm key={account ? 'member' : 'new'} user={user} locale={locale} account={account}
     hasInvitation={!account && hasInvitation} onRedeemed={setAccount} onLocale={onLocale} />;
-  if (!account) return <section className="card account-panel"><h1>{t.onboarding}</h1>{inviteForm}</section>;
+  if (!account) return <>
+    <AccountMenu target={menuTarget} locale={locale} page={page} onPage={onPage} onSignOut={onSignOut} />
+    {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={locale} onHome={onHome}><TermsNotice locale={locale} /></AccountPanel>
+      : <section className="card account-panel"><h1>{t.onboarding}</h1>{inviteForm}</section>}
+  </>;
 
   const isAdmin = account.roles.includes('admin');
   const isParticipant = account.roles.includes('participant');
   const adminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin';
   const showWorkspace = adminRoute || !isParticipant;
   return <>
-    <nav className="account-links view-links" aria-label={t.workspace}>
-      {isParticipant && <a href="/" aria-current={!showWorkspace ? 'page' : undefined}>{t.participant}</a>}
-      {isAdmin && <a href="/admin" aria-current={showWorkspace ? 'page' : undefined}>{t.admin}</a>}
-    </nav>
-    <DisplayNameProfile account={account} locale={locale}
-      onSaved={(displayName) => setAccount({ ...account, profile: { ...account.profile, displayName } })} />
-    {showWorkspace
-      ? isAdmin ? <><h1>{t.workspace}</h1><AdminWorkspace locale={locale} /></> : <p role="alert" className="card account-panel">{t.access}</p>
-      : children(user.uid)}
-    <details className="card account-panel add-invite"><summary>{t.addInvitation}</summary>{inviteForm}</details>
+    <AccountMenu target={menuTarget} locale={locale} page={page} onPage={onPage} onSignOut={onSignOut} member participant={isParticipant} />
+    <div className="role-bar">
+      <span>{t.activeRole} <strong>{showWorkspace && isAdmin ? t.admin : t.participant}</strong></span>
+      {isParticipant && isAdmin && <nav className="view-links" aria-label={t.switchRole}>
+        <a href="/" aria-current={!showWorkspace ? 'page' : undefined}>{t.participant}</a>
+        <a href="/admin" aria-current={showWorkspace ? 'page' : undefined}>{t.admin}</a>
+      </nav>}
+    </div>
+    {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={locale} onHome={onHome}><TermsNotice locale={locale} /></AccountPanel>
+      : page === 'profile' ? <AccountPanel title={t.profile} locale={locale} onHome={onHome}>
+        <DisplayNameProfile account={account} locale={locale}
+          onSaved={(displayName) => setAccount({ ...account, profile: { ...account.profile, displayName } })} />
+      </AccountPanel>
+      : page === 'invite' ? <AccountPanel title={t.addInvitation} locale={locale} onHome={onHome}>{inviteForm}</AccountPanel>
+      : page === 'history' && isParticipant ? children(user.uid, true, onHome)
+      : showWorkspace ? isAdmin ? <><h1>{t.workspace}</h1><AdminWorkspace locale={locale} /></> : <p role="alert" className="card account-panel">{t.access}</p>
+      : children(user.uid, false, onHome)}
   </>;
 }
 
 export function Accounts(props: AccountProps) {
   const t = accountMessages[props.locale];
   const [session, setSession] = useState<{ user: User; verified: boolean } | null>();
+  const [page, setPage] = useState<AccountPage>('home');
   const action = useAction(t);
   useEffect(() => onAuthStateChanged(auth, (user) => {
     setSession(user ? { user, verified: user.emailVerified || Boolean(user.phoneNumber && !user.email) } : null);
   }), []);
   if (session === undefined) return <p role="status">{t.loading}</p>;
-  if (!session) return <SignedOutHome locale={props.locale} />;
+  const onSignOut = session ? () => void action.run(() => signOut(auth)) : undefined;
   return <>
-    <div className="sign-out">
-      <button type="button" className="secondary" disabled={action.busy} onClick={() => void action.run(() => signOut(auth))}>{t.signOut}</button>
-      {action.feedback}
-    </div>
-    {session.verified
-      ? <MemberArea key={session.user.uid} user={session.user} {...props} />
-      : <VerifyEmail user={session.user} locale={props.locale} onVerified={() => setSession({ ...session, verified: true })} />}
+    {action.feedback}
+    {session?.verified ? <MemberArea key={session.user.uid} user={session.user} {...props}
+      page={page} onPage={setPage} onSignOut={onSignOut} /> : <>
+      <AccountMenu target={props.menuTarget} locale={props.locale} page={page} onPage={setPage} onSignOut={onSignOut} />
+      {page === 'terms' ? <AccountPanel title={t.termsTitle} locale={props.locale} onHome={() => setPage('home')}><TermsNotice locale={props.locale} /></AccountPanel>
+        : session ? <VerifyEmail user={session.user} locale={props.locale} onVerified={() => setSession({ ...session, verified: true })} />
+        : <SignedOutHome locale={props.locale} />}
+    </>}
   </>;
 }

@@ -211,13 +211,16 @@ async function checkReports(admin, participant, outsider) {
   await ref.set({ id: programId, revision: 1, status: 'published', title, start: day(-12), end: day(8), plans });
   try {
     const batch = db.batch();
-    function enrollment(plan, id, data, records) {
+    function enrollment(plan, id, data, records, confirmations = {}) {
       const person = ref.collection('participation').doc(plan).collection('enrollments').doc(id);
       batch.set(person, data);
-      for (const [cycleId, done] of Object.entries(records)) batch.set(person.collection('checkIns').doc(cycleId), { done });
+      for (const [cycleId, done] of Object.entries(records)) {
+        batch.set(person.collection('checkIns').doc(cycleId), { done, pairId: data.pairId, ...confirmations[cycleId] });
+      }
     }
     const allDone = { write: true, recite: true, pray: true };
-    enrollment('alpha', 'fixture-a', { joinedAt: timestamp(-9), pairId: 'pair-one' }, { early: allDone, current: { write: true }, upcoming: allDone });
+    enrollment('alpha', 'fixture-a', { joinedAt: timestamp(-9), pairId: 'pair-one' }, { early: allDone, current: { write: true }, upcoming: allDone },
+      { early: { acknowledged: true }, current: { confirmed: ['write'] }, upcoming: { confirmed: ['write', 'recite', 'pray'] } });
     enrollment('alpha', 'fixture-b', { joinedAt: timestamp(0), pairId: null }, { early: allDone, current: allDone });
     enrollment('alpha', 'fixture-c', { joinedAt: timestamp(-9), withdrawnAt: timestamp(-3), pairId: null }, { early: { write: true, pray: true }, current: allDone });
     enrollment('beta', 'fixture-a', { joinedAt: timestamp(-2), pairId: null }, { current: { recite: true } });
@@ -227,8 +230,11 @@ async function checkReports(admin, participant, outsider) {
     const report = (await call('completionReport', { programId }, admin.token)).result;
     assert.equal(report?.today, today);
     assert.deepEqual(report.enrollment, { enrolled: 2, paired: 1, pending: 1 });
-    assert.deepEqual(report.completion, { eligible: 5, complete: 2, write: 4, recite: 3, pray: 3 });
-    assert.deepEqual(report.plans[0].cycles.map(({ eligible, complete, upcoming }) => [eligible, complete, upcoming]), [[2, 1, false], [2, 1, false], [0, 0, true]]);
+    assert.deepEqual(report.completion, { eligible: 5, complete: 1, write: 4, recite: 3, pray: 3,
+      confirmed: { write: 2, recite: 1, pray: 1 } });
+    assert.deepEqual(report.plans[0].cycles.map(({ eligible, complete, upcoming }) => [eligible, complete, upcoming]), [[2, 1, false], [2, 0, false], [0, 0, true]]);
+    assert.deepEqual(report.plans[0].cycles[1].confirmed, { write: 1, recite: 0, pray: 0 });
+    assert.deepEqual(report.plans[0].completion.confirmed, { write: 2, recite: 1, pray: 1 });
     assert.equal(report.plans[2].cycles[0].eligible, 0);
     assert(!JSON.stringify(report).includes('fixture-a'));
     await ref.update({ status: 'archived' });
@@ -327,7 +333,7 @@ async function checkParticipation(admin, adminOnly) {
     await Promise.all([join(c), join(brother)]);
     assert.equal((await get(c.token)).partner, null);
     assert.equal((await get(brother.token)).partner, null);
-    assert.equal((await call('acknowledgeCycle', { ...scope, pairId: own.pairId }, c.token)).error?.message, 'partner-required');
+    assert.equal((await call('acknowledgeCycle', { ...scope, pairId: own.pairId, activity: 'write' }, c.token)).error?.message, 'partner-required');
 
     const updateCall = (person, action, revision, startsAt) => call('updateCallPlan', { ...scope, action, revision, startsAt, pairId: own.pairId }, person.token);
     assert.equal((await updateCall(adminOnly, 'propose', 0, callTime)).error?.message, 'participant-required');
@@ -387,8 +393,12 @@ async function checkParticipation(admin, adminOnly) {
     assert.deepEqual((await save(a, own.pairId, 'write')).result?.done, ['write']);
     other = await get(b.token);
     assert.deepEqual(other.partner.checkIn.done, ['write']);
-    assert.equal((await call('acknowledgeCycle', { ...scope, pairId: other.pairId }, b.token)).error?.message, 'check-in-unavailable');
-    assert.equal((await notices(b)).filter((item) => item.kind === 'partner-check-in').length, 0);
+    const confirm = (activity) => call('acknowledgeCycle', { ...scope, pairId: other.pairId, activity }, b.token);
+    assert.equal((await confirm(undefined)).error?.message, 'invalid-selection');
+    assert.equal((await confirm('recite')).error?.message, 'check-in-unavailable');
+    assert.equal((await notices(b)).filter((item) => item.kind === 'partner-check-in').length, 1);
+    assert.equal((await confirm('write')).result?.acknowledged, true);
+    assert.deepEqual((await get(a.token)).own.confirmed, ['write']);
     await save(a, own.pairId, 'recite');
     await save(a, own.pairId, 'pray');
     await save(a, own.pairId, 'pray');
@@ -396,11 +406,18 @@ async function checkParticipation(admin, adminOnly) {
     assert.equal(completionNotices.length, 1);
     assert.equal(completionNotices[0].threadId, own.pairId);
     assert.equal(completionNotices[0].cycleId, cycleId);
-    assert.equal((await call('acknowledgeCycle', { ...scope, pairId: other.pairId }, b.token)).result?.acknowledged, true);
-    assert.equal((await get(a.token)).own.acknowledged, true);
+    assert.deepEqual((await get(a.token)).own.confirmed, ['write']);
+    assert.equal((await confirm('recite')).result?.acknowledged, true);
+    assert.deepEqual((await get(a.token)).own.confirmed, ['write', 'recite']);
+    assert.equal((await confirm('pray')).result?.acknowledged, true);
+    assert.deepEqual((await get(a.token)).own.confirmed, ['write', 'recite', 'pray']);
+    await save(a, own.pairId, 'recite', false);
+    assert.deepEqual((await get(a.token)).own.confirmed, ['write', 'pray']);
+    await save(a, own.pairId, 'recite', true);
+    assert.deepEqual((await get(a.token)).own.confirmed, ['write', 'pray']);
     await save(a, own.pairId, 'recite', false);
     await save(a, own.pairId, 'pray', false);
-    assert.equal((await get(a.token)).own.acknowledged, false);
+    assert.deepEqual((await get(a.token)).own.confirmed, ['write']);
     assert.equal((await call('pairingRoster', scope, a.token)).error?.message, 'admin-required');
     const pair = (first, second, firstPair, secondPair) => call('reassignPair', { ...scope, first, second, firstPair, secondPair }, admin.token);
     assert.equal((await pair(a.uid, brother.uid, own.pairId, null)).error?.message, 'same-group-required');

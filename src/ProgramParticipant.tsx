@@ -12,8 +12,8 @@ import { ScriptureText } from './ScriptureText';
 
 type Selection = PlanScope & { cycleId: string; destination: CycleDestination; notice?: PairNotice; request: number };
 
-export function ProgramParticipant({ locale, earlierCheckIn }: {
-  locale: Locale; earlierCheckIn: (id: string) => Activity[];
+export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: {
+  locale: Locale; earlierCheckIn: (id: string) => Activity[]; history: boolean; onHome: () => void;
 }) {
   const t = participantMessages[locale];
   const p = programMessages[locale];
@@ -27,10 +27,11 @@ export function ProgramParticipant({ locale, earlierCheckIn }: {
   const revision = useRef(0);
   const focusRequest = useRef(0);
   const pageTitle = useRef<HTMLHeadingElement>(null);
+  const historyReady = history && Boolean(schedule);
   const pageRequest = selection && !selection.notice && selection.destination === 'cycle' ? selection.request : undefined;
   useEffect(() => {
-    if (pageRequest || (!selection && focusRequest.current > 0)) pageTitle.current?.focus();
-  }, [pageRequest, selection]);
+    if (pageRequest || (!selection && (historyReady || focusRequest.current > 0))) pageTitle.current?.focus();
+  }, [pageRequest, selection, historyReady]);
 
   useEffect(() => {
     let active = true;
@@ -91,15 +92,15 @@ export function ProgramParticipant({ locale, earlierCheckIn }: {
   });
   const selected = selection && items.find(({ scope }) => planKey(scope) === planKey(selection));
   const assignment = selected?.plan.cycles.find((cycle) => cycle.id === selection?.cycleId);
-  const review = selection?.notice?.kind === 'partner-check-in' || selection?.notice?.kind === 'partner-upload';
+  const review = selection?.notice?.kind === 'partner-check-in';
   const thread = review || selection?.notice?.kind === 'partner-message';
 
   return <>
-    {(!selected || !assignment) && <h1 className="participant-title" ref={pageTitle} tabIndex={-1}>{current.length
+    {!history && (!selected || !assignment) && <h1 className="participant-title" ref={pageTitle} tabIndex={-1}>{current.length
       ? (current.length === 1 ? t.current : t.currentPlural) : upcoming.length ? t.upcoming : available.length ? t.available : t.welcome}</h1>}
     {selection && selected && assignment ? <>
       <div className="card account-panel participant-cycle-nav">
-        <button className="secondary" type="button" onClick={() => setSelection(undefined)}>{t.home}</button>
+        <button className="secondary" type="button" onClick={() => setSelection(undefined)}>{history ? t.history : t.home}</button>
         <div><small>{selected.program.title[locale]}</small><h1 ref={pageTitle} tabIndex={-1}>{selected.plan.title[locale]}</h1></div>
         <label>{p.cycle}<select value={assignment.id} onChange={(event) => open(selected.scope, event.target.value)}>
           {selected.plan.cycles.filter((cycle) => cycle.start <= today || cycle.id === assignment.id).map((cycle) => (
@@ -121,13 +122,21 @@ export function ProgramParticipant({ locale, earlierCheckIn }: {
           callFocus={selection.notice && !thread ? selection.request : undefined}
           threadFocus={thread ? { request: selection.request, pairId: selection.notice?.threadId, review } : undefined} />
       </div>
-    </> : <>
+    </> : history ? <section className="card account-panel cycle-history account-page">
+      <button className="secondary" type="button" onClick={onHome}>{t.home}</button>
+      <h1 ref={pageTitle} tabIndex={-1}>{t.history}</h1>
+      {previous.length ? <ul>{previous.map(({ program, plan, scope, cycle }) => <li key={planKey(scope)}>
+        <small>{program.title[locale]}</small>
+        <button className="secondary" type="button" onClick={() => open(scope, cycle.id)}>{plan.title[locale]}</button>
+      </li>)}</ul> : <p>{t.historyEmpty}</p>}
+    </section> : <>
       {error && <p role="alert">{p.unavailable}</p>}
       {joinError && <p role="alert">{t.joinFailed}</p>}
       {current.length > 0 && <div className="participant-home-grid">
         {current.map(({ program, plan, scope }) => {
           const cycle = plan.cycles.find((item) => item.start <= today && today <= item.end);
           return cycle ? <CurrentCycleCard key={`${planKey(scope)}:${cycle.id}`} program={program} plan={plan} cycle={cycle} locale={locale}
+            prior={earlierCheckIn(`${planKey(scope)}:${cycle.id}`)}
             onOpen={(destination) => open(scope, cycle.id, destination)} />
             : <article key={planKey(scope)} className="card account-panel home-plan"><h2>{plan.title[locale]}</h2><p>{t.noCycle}</p></article>;
         })}
@@ -152,16 +161,9 @@ export function ProgramParticipant({ locale, earlierCheckIn }: {
       </section>}
       {enrolled.length === 0 && available.length === 0 && <section className="card account-panel home-plan"><p>{t.wait}</p></section>}
     </>}
-    <PairInbox locale={locale} catalog={programs} onOpen={(notice) => {
+    {!history && <PairInbox locale={locale} catalog={programs} onOpen={(notice) => {
       if (notice.cycleId) open({ programId: notice.programId, planId: notice.planId }, notice.cycleId, 'cycle', notice);
-    }} />
-    {!selection && previous.length > 0 && <details className="card account-panel cycle-history">
-      <summary>{t.history}</summary>
-      <ul>{previous.map(({ program, plan, scope, cycle }) => <li key={planKey(scope)}>
-        <small>{program.title[locale]}</small>
-        <button className="secondary" type="button" onClick={() => open(scope, cycle.id)}>{plan.title[locale]}</button>
-      </li>)}</ul>
-    </details>}
+    }} />}
   </>;
 }
 

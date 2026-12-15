@@ -2,9 +2,9 @@
 
 **Terms of Use and Privacy Notice | 使用条款与隐私说明**
 
-Pilot version 1.0 applies when accepted. The church or ministry that issued your invitation operates the pilot. Its ministry coordinator is your first contact for privacy and account requests.
+Pilot version 1.1 applies when accepted. The church or ministry that issued your invitation operates the pilot. Its ministry coordinator is your first contact for privacy and account requests.
 
-试用版 1.0 自您接受之日起适用。发出邀请的教会或事工负责运营试用项目。有关隐私及账号的请求，请先联系该事工的协调同工。
+试用版 1.1 自您接受之日起适用。发出邀请的教会或事工负责运营试用项目。有关隐私及账号的请求，请先联系该事工的协调同工。
 
 ## English
 
@@ -18,23 +18,23 @@ Treat other participants with respect. Do not harass anyone, post unlawful conte
 
 We use your email and password sign-in or verified mobile number and SMS sign-in to manage account access. We use your display name, contact number, Brothers or Sisters pairing group, and language preference to set up your profile and coordinate participation. We use your enrolments, pairing history, check-in status, and optional in-app call proposals and messages to run the plan. We keep your account identifier, the terms version and language you accepted, and the time you accepted it. The app also uses device storage for your language preference and, if you choose, your sign-in session. Technical services may process connection and diagnostic information for security, troubleshooting, and preventing abuse.
 
-### 3. Optional photos, recordings, and messages
+### 3. Private partner chat
 
-You can complete a check-in and confirm your partner’s check-in without uploading anything. If you choose to send a photo or recording, share only your own Scripture practice. Use partner chat to coordinate your plan or call. Keep prayer requests, other people’s information, and unrelated personal details out of messages and uploads. Your voice or handwriting may identify you. Your partner may be able to save a copy. Keep their content confidential and do not copy, forward, publish, or submit it to an AI service. Walk Together does not use your recordings or handwriting to identify you, build biometric profiles, or train AI models.
+Use private partner chat to coordinate your plan or arrange a call. Keep prayer requests, other people’s information, and unrelated personal details out of messages. Respect your partner’s privacy and keep their messages confidential. A recipient may be able to save a copy of a message.
 
 ### 4. Who can see your information
 
-You can see your own check-ins. Your assigned partner can see your display name, shared check-in progress, and messages, call proposals, and files shared with them. Your profile email and phone number are private in the partner view. Designated coordinators can see the names, enrolment, pairings, and completion information needed to run the plan. A coordinator role does not give access to private partner messages or uploads. Authorized technical maintainers may access information as needed to operate the service, resolve an incident, or respond to a privacy request. We disclose information when legally required, and do not sell it or use it for advertising.
+You can see your own check-ins. Your assigned partner can see your display name, shared check-in progress, and any messages and call proposals you share with them. Your profile email and phone number are private in the partner view. Designated coordinators can see the names, enrolment, pairings, and completion information needed to run the plan. A coordinator role does not give access to private partner messages. Authorized technical maintainers may access information as needed to operate the service, resolve an incident, or respond to a privacy request. We disclose information when legally required, and do not sell it or use it for advertising.
 
 ### 5. Service providers
 
-We use Google Firebase and Google Cloud to host the app, handle sign-in, run the backend, and store records and optional media. Google receives the phone number used for SMS authentication and may store and use it to prevent spam and abuse across Google services. Google may process information outside Canada, including in the United States, where it may be subject to local laws. The app requests Scripture text from a Bible provider using the chosen passage and translation.
+We use Google Firebase and Google Cloud to host the app, handle sign-in, run the backend, and store records. Google receives the phone number used for SMS authentication and may store and use it to prevent spam and abuse across Google services. Google may process information outside Canada, including in the United States, where it may be subject to local laws. The app requests Scripture text from a Bible provider using the chosen passage and translation.
 
 ### 6. How long we keep information
 
 We keep account, enrolment, pairing, and check-in records while needed to run the pilot and preserve access to past cycles. Acceptance records help document what you agreed to. These records have no automatic deletion date in the pilot. We will explain what we can remove, what must be retained and why, and any applicable backup expiry when responding to a removal request.
 
-While the pairing and season remain active, shared chat and uploads have no fixed expiry. When a pairing ends or its season is archived, the original two participants can read the thread for up to 30 days from the earlier of those events. After that, app access expires and scheduled cleanup removes the messages and media. A replacement partner cannot open the former thread. You can use Delete for both on your own messages or uploads to remove them from the app earlier. Deletion cannot erase copies someone already saved.
+While the pairing and season remain active, private chat messages have no fixed expiry. When a pairing ends or its season is archived, the original two participants can read the thread for up to 30 days from the earlier of those events. After that, app access expires and scheduled cleanup removes the messages. A replacement partner cannot open the former thread. You can use Delete for both on your own messages to remove them from the app earlier. Deletion cannot erase copies someone already saved.
 
 ### 7. Your choices, questions, and changes
 
@@ -52,23 +52,23 @@ Contact the ministry coordinator who gave you your invitation to ask about priva
 
 我们使用电子邮箱和密码登录，或使用已验证的手机号码和短信登录来管理账号访问。我们使用显示名称、联系电话、弟兄或姊妹配对类别及语言偏好来设置个人资料和协调参与。我们使用报名、配对历史、打卡状态，以及您选择在应用内发送的通话提议和消息来运行计划。我们保存账号识别码、您接受的条款版本及语言，以及接受时间。应用也会在设备上保存语言偏好，并在您选择时保持登录。技术服务可能处理连接及诊断信息，以保障安全、排查问题和防止滥用。
 
-### 3. 自愿分享照片、录音和消息
+### 3. 祷伴私聊
 
-无需上传文件即可完成打卡和确认祷伴打卡。如果您选择发送照片或录音，请只分享自己的背经操练。您可以使用祷伴聊天来协调计划或约通话时间。请勿在消息或文件中加入代祷事项、他人资料或无关的个人信息。您的声音或笔迹可能让他人识别您的身份，祷伴也可能保存副本。请为祷伴分享的内容保密，切勿复制、转发、公开发布或提交给人工智能服务。「在主里同行」不会利用您的录音或笔迹识别身份、建立生物识别档案或训练人工智能模型。
+您可以使用祷伴私聊来协调计划或约通话时间。请勿在消息中加入代祷事项、他人资料或无关的个人信息。请尊重祷伴的隐私，并为对方的消息保密。接收者可能保存消息副本。
 
 ### 4. 谁可以查看您的信息
 
-您可以查看自己的打卡记录。配对祷伴可以查看您的显示名称、您已分享的打卡进度，以及您向对方分享的消息、通话提议和文件。祷伴页面不会显示您的邮箱或电话号码。指定协调同工可以查看组织计划所需的姓名、报名、配对和完成情况。协调同工的角色权限不包括祷伴的私人消息或文件。获授权的技术维护人员可在运行服务、处理事件或回应隐私请求确有需要时访问相关信息。我们会在法律要求时披露相关信息，并且不会出售信息或将其用于广告。
+您可以查看自己的打卡记录。配对祷伴可以查看您的显示名称、您已分享的打卡进度，以及您向对方分享的消息及通话提议。祷伴页面不会显示您的邮箱或电话号码。指定协调同工可以查看组织计划所需的姓名、报名、配对和完成情况。协调同工的角色权限不包括祷伴的私人消息。获授权的技术维护人员可在运行服务、处理事件或回应隐私请求确有需要时访问相关信息。我们会在法律要求时披露相关信息，并且不会出售信息或将其用于广告。
 
 ### 5. 服务提供商
 
-我们使用 Google Firebase 和 Google Cloud 来托管应用、处理登录、运行后端，以及存储记录和自愿分享的文件。Google 会收到用于短信验证的手机号码，可能保存并使用该号码，以防止 Google 各项服务中的垃圾信息和滥用。Google 可能在加拿大境外（包括美国）处理信息，信息可能受当地法律约束。应用会使用所选经文位置和译本向圣经服务提供商请求经文。
+我们使用 Google Firebase 和 Google Cloud 来托管应用、处理登录、运行后端，以及存储记录。Google 会收到用于短信验证的手机号码，可能保存并使用该号码，以防止 Google 各项服务中的垃圾信息和滥用。Google 可能在加拿大境外（包括美国）处理信息，信息可能受当地法律约束。应用会使用所选经文位置和译本向圣经服务提供商请求经文。
 
 ### 6. 保存期限
 
 我们在运行试用项目和提供过往周期记录所需的期间保存账号、报名、配对及打卡资料。同意记录用于记录您接受的内容。试用期间，这些记录没有自动删除日期。收到删除请求后，我们会说明哪些资料可以删除、哪些资料须保留及理由，以及适用的备份到期时间。
 
-配对和所属年度计划仍有效时，聊天记录及文件没有固定的自动删除期限。配对结束或所属年度计划归档后，以先发生的事件为准，原配对双方可在 30 天内查看聊天记录。期满后，应用内的访问权限失效，系统会定期清理消息和文件。新祷伴无法查看原配对的聊天记录。您可以对自己发送的消息或文件使用「为双方删除」，提前从应用中移除。删除无法清除他人已保存的副本。
+配对和所属年度计划仍有效时，聊天记录没有固定的自动删除期限。配对结束或所属年度计划归档后，以先发生的事件为准，原配对双方可在 30 天内查看聊天记录。期满后，应用内的访问权限失效，系统会定期清理消息。新祷伴无法查看原配对的聊天记录。您可以对自己发送的消息使用「为双方删除」，提前从应用中移除。删除无法清除他人已保存的副本。
 
 ### 7. 您的选择、疑问和条款变更
 
