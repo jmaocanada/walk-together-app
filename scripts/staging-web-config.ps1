@@ -8,7 +8,8 @@ $response = ($raw -join "`n") | ConvertFrom-Json
 $config = $response.result.sdkConfig
 if (!$config) { $config = $response.result }
 if ($config.projectId -ne $target.projectId -or $config.appId -ne $target.webAppId -or
-    $config.authDomain -ne "$($target.projectId).firebaseapp.com" -or $config.apiKey -notmatch '^[A-Za-z0-9_-]+$') {
+    $config.authDomain -ne "$($target.projectId).firebaseapp.com" -or $config.apiKey -notmatch '^[A-Za-z0-9_-]+$' -or
+    $config.messagingSenderId -ne ($target.webAppId -split ':')[1]) {
     throw 'Firebase returned web configuration for an unexpected app.'
 }
 
@@ -16,6 +17,7 @@ if ($config.projectId -ne $target.projectId -or $config.appId -ne $target.webApp
     "VITE_FIREBASE_PROJECT_ID=$($config.projectId)"
     "VITE_FIREBASE_AUTH_DOMAIN=$($config.authDomain)"
     "VITE_FIREBASE_APP_ID=$($config.appId)"
+    "VITE_FIREBASE_MESSAGING_SENDER_ID=$($config.messagingSenderId)"
     "VITE_FIREBASE_API_KEY=$($config.apiKey)"
 ) | Set-Content -LiteralPath '.env.staging.local' -Encoding ascii
 Write-Output "Saved the web configuration for $($target.projectId) to .env.staging.local."

@@ -47,8 +47,7 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
       return { removed: true };
     }),
 
-    pushPartnerUpdate: onDocumentWritten(`${organization.path}/inboxes/{uid}/items/{noticeId}`, async (event) => {
-      if (!enabled) return;
+    ...(enabled && { pushPartnerUpdate: onDocumentWritten(`${organization.path}/inboxes/{uid}/items/{noticeId}`, async (event) => {
       const notice = event.data?.after.data();
       const previous = event.data?.before.data();
       if (!notice || notice.read || !notice.threadId || !Object.hasOwn(subjects, notice.kind)
@@ -78,6 +77,6 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
           }
         }
       }));
-    }),
+    }) }),
   };
 };
