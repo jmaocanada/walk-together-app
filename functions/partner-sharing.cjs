@@ -142,6 +142,9 @@ module.exports = function partnerEndpoints(db, organization, verifiedUser, membe
       const data = request.data ?? {};
       const kind = data.kind;
       if (!['text', 'photo', 'audio'].includes(kind)) fail('invalid-argument', 'invalid-selection');
+      if (kind !== 'text' && process.env.FUNCTIONS_EMULATOR !== 'true') {
+        fail('failed-precondition', 'partner-media-paused');
+      }
       const text = typeof data.text === 'string' ? data.text.trim() : '';
       if (kind === 'text' && (!text || text.length > 1000)) fail('invalid-argument', 'invalid-text');
       const scope = await db.runTransaction((transaction) => access(transaction, data, uid, true), { readOnly: true });

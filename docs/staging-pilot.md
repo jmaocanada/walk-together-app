@@ -23,8 +23,9 @@ Start with one administrator and two participants completing one cycle with fict
 - Use the super user code for the administrator. Create a fictional season with a cycle that covers today, a second plan that starts within 14 days, and a later third plan. Confirm the landing page shows the first two plans. Reuse the participant code for two fictional accounts on separate devices. Check English and Simplified Chinese throughout.
 - Have both participants join the same plan and pairing group. Verify the pending state, the partner's display name, the pairing notification, and partner acknowledgment of a check-in.
 - Suggest a prayer call time on one phone, then confirm it on the other. Open a chat notification and verify it leads to the correct cycle.
-- Check off the three activities without adding media. Open **Review partner check-in** from the other account’s notification and select **I’ve seen this check-in**. Verify the sender can see that their partner confirmed it.
-- Under **Your check-in**, expand **Add a photo or recording (optional)**. Take a fictional photo and record a short audio sample. Preview each before sending. Open the other participant’s check-in to view and play the media. Deny microphone permission once and check the file upload fallback.
+- Check off one activity. Open **Review partner check-in** from the other account’s notification and confirm that activity. Check that the sender sees its confirmation. Confirm the other two and verify cycle completion in the administrator report. Uncheck one to verify that only its confirmation is cleared.
+- Check off the activities on the overview. Use the top-right menu to open your profile, past cycles, invitation redemption, and the terms. Verify that an account with both roles can switch views and that each view displays its active role.
+- Photo and recording controls are paused in the app, and the hosted backend rejects new uploads. The retention and access rules remain in effect for earlier content.
 - Delete one sent attachment for both accounts. Reassign one participant with a third fictional account and verify the old chat is read-only for the original pair and hidden from the replacement. Use the emulator suite to verify expiry and cleanup without waiting 30 days.
 
 ## Hosted staging setup

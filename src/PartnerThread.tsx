@@ -1,48 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { prepareAudioPlayback } from './audio-session';
-import { deletePartnerMessage, listPartnerMessages, listPartnerThreads, readPartnerMedia, sendPartnerMessage, type PartnerMessage, type PartnerThreadInfo } from './firebase';
+import { deletePartnerMessage, listPartnerMessages, listPartnerThreads, sendPartnerMessage, type PartnerMessage, type PartnerThreadInfo } from './firebase';
 import type { Locale } from './plan';
 import { threadMessages } from './thread-messages';
 
 type CycleKey = { programId: string; planId: string; cycleId: string };
 
-export function PartnerMessageItem({ item, scope, locale, busy, onDelete }: {
-  item: PartnerMessage; scope: CycleKey & { pairId: string }; locale: Locale; busy?: boolean; onDelete?: () => void;
+function PartnerMessageItem({ item, locale, busy, onDelete }: {
+  item: PartnerMessage; locale: Locale; busy: boolean; onDelete: () => void;
 }) {
   const t = threadMessages[locale];
-  const [source, setSource] = useState<string>();
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const active = useRef(true);
-  const url = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    active.current = true;
-    return () => { active.current = false; if (url.current) URL.revokeObjectURL(url.current); };
-  }, []);
   return <li className="partner-message">
     <small>{item.mine ? t.sender : t.partner} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(item.createdAt)}</small>
-    {item.kind === 'text' ? <p>{item.text}</p> : source ? (
-      item.kind === 'photo' ? <img src={source} alt={t.photoTitle} /> : <audio src={source} controls preload="none" onPlay={prepareAudioPlayback} />
-    ) : <button type="button" className="secondary" disabled={loading || busy} onClick={async () => {
-      setLoading(true);
-      setFailed(false);
-      if (item.kind === 'audio') prepareAudioPlayback();
-      try {
-        const { data } = await readPartnerMedia({ ...scope, id: item.id });
-        if (active.current) {
-          const bytes = Uint8Array.from(atob(data.base64), (char) => char.charCodeAt(0));
-          url.current = URL.createObjectURL(new Blob([bytes], { type: data.mime }));
-          setSource(url.current);
-        }
-      } catch { if (active.current) setFailed(true); }
-      finally { if (active.current) setLoading(false); }
-    }}>{item.kind === 'photo' ? t.openPhoto : t.openAudio}</button>}
-    {failed && <p role="alert">{t.messageError}</p>}
-    {item.mine && onDelete && <button className="secondary" type="button" disabled={busy} onClick={onDelete}>{t.remove}</button>}
+    <p>{item.text}</p>
+    {item.mine && <button className="secondary" type="button" disabled={busy} onClick={onDelete}>{t.remove}</button>}
   </li>;
 }
 
-function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thread: PartnerThreadInfo; locale: Locale; shared: number }) {
+function Conversation({ scope, thread, locale }: { scope: CycleKey; thread: PartnerThreadInfo; locale: Locale }) {
   const t = threadMessages[locale];
   const [messages, setMessages] = useState<PartnerMessage[]>([]);
   const [cursor, setCursor] = useState<string>();
@@ -65,7 +39,7 @@ function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thre
       try {
         const { data } = await listPartnerMessages({ programId, planId, cycleId, pairId, cursor });
         if (mounted && version === request.current) {
-          setMessages(data.items);
+          setMessages(data.items.filter((item) => item.kind === 'text'));
           setOlder(data.cursor);
         }
       } catch (error) {
@@ -77,13 +51,13 @@ function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thre
     void reload();
     const timer = window.setInterval(reload, 5500);
     return () => { mounted = false; window.clearInterval(timer); };
-  }, [programId, planId, cycleId, pairId, cursor, refresh, shared]);
+  }, [programId, planId, cycleId, pairId, cursor, refresh]);
 
-  async function send(message: { kind: PartnerMessage['kind']; text?: string; base64?: string; mime?: string }) {
+  async function send(text: string) {
     setBusy(true);
     setFailed(false);
     try {
-      await sendPartnerMessage({ ...scope, pairId, ...message });
+      await sendPartnerMessage({ ...scope, pairId, kind: 'text', text });
       if (active.current) { setCursor(undefined); setRefresh((value) => value + 1); }
       return true;
     } catch { if (active.current) setFailed(true); return false; }
@@ -93,7 +67,7 @@ function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thre
   return <>
     {thread.expiry !== null && <p>{t.readOnly} {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(thread.expiry)}.</p>}
     {messages.length === 0 && older !== undefined && <p>{t.empty}</p>}
-    <ul className="partner-messages">{[...messages].reverse().map((item) => <PartnerMessageItem key={item.id} item={item} scope={{ ...scope, pairId }} locale={locale} busy={busy}
+    <ul className="partner-messages">{[...messages].reverse().map((item) => <PartnerMessageItem key={item.id} item={item} locale={locale} busy={busy}
       onDelete={async () => {
         if (!window.confirm(t.confirm)) return;
         setBusy(true);
@@ -111,7 +85,7 @@ function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thre
     {!readOnly && <>
       <form onSubmit={async (event) => {
         event.preventDefault();
-        if (draft.trim() && await send({ kind: 'text', text: draft })) setDraft('');
+        if (draft.trim() && await send(draft)) setDraft('');
       }}>
         <label>{t.message}<textarea rows={3} maxLength={1000} placeholder={t.placeholder} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
         <button type="submit" disabled={busy || !draft.trim()}>{t.send}</button>
@@ -121,8 +95,8 @@ function Conversation({ scope, thread, locale, shared }: { scope: CycleKey; thre
   </>;
 }
 
-export function PartnerThread({ programId, planId, cycleId, locale, activePair, shared, focusRequest, focusPair }: CycleKey & {
-  locale: Locale; activePair: string | null; shared: number; focusRequest?: number; focusPair?: string;
+export function PartnerThread({ programId, planId, cycleId, locale, activePair, focusRequest, focusPair }: CycleKey & {
+  locale: Locale; activePair: string | null; focusRequest?: number; focusPair?: string;
 }) {
   const t = threadMessages[locale];
   const [threads, setThreads] = useState<PartnerThreadInfo[]>([]);
@@ -155,7 +129,7 @@ export function PartnerThread({ programId, planId, cycleId, locale, activePair, 
       {threads.length > 1 && <label>{t.choose}<select value={thread.id} onChange={(event) => setSelected(event.target.value)}>
         {threads.map((item) => <option key={item.id} value={item.id}>{item.name ?? t.unnamed} · {item.expiry === null ? t.current : t.former}</option>)}
       </select></label>}
-      <Conversation key={thread.id} scope={{ programId, planId, cycleId }} thread={thread} locale={locale} shared={shared} />
+      <Conversation key={thread.id} scope={{ programId, planId, cycleId }} thread={thread} locale={locale} />
     </>}
   </details>;
 }

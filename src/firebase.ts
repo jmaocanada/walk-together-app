@@ -50,7 +50,7 @@ export type ParticipantSchedule = {
   plans: Array<PlanScope & { enrolled: boolean; active: boolean; open: boolean; visible: boolean }>;
 };
 export const participantHome = httpsCallable<void, ParticipantSchedule>(functions, 'participantHome');
-export type CheckInRecord = { done: Activity[]; shared: boolean; acknowledged: boolean };
+export type CheckInRecord = { done: Activity[]; shared: boolean; confirmed: Activity[] };
 export type CallStatus = 'proposed' | 'accepted' | 'declined' | 'canceled';
 export type CallAction = 'propose' | 'accept' | 'decline' | 'cancel';
 export type CallPlan = { startsAt: number; revision: number; status: CallStatus; proposedByYou: boolean };
@@ -64,7 +64,7 @@ export type PairNotice = { id: string; kind: 'paired' | 'pending' | 'partner-mes
 export const joinPlan = httpsCallable<PlanScope, { joined: boolean }>(functions, 'joinPlan');
 export const getParticipation = httpsCallable<CycleScope, Participation>(functions, 'getParticipation');
 export const saveCycleCheckIn = httpsCallable<CycleScope & { activity?: Activity; checked?: boolean; prior: Activity[]; pairId: string | null }, CheckInRecord>(functions, 'saveCycleCheckIn');
-export const acknowledgeCycle = httpsCallable<CycleScope & { pairId: string }, { acknowledged: boolean }>(functions, 'acknowledgeCycle');
+export const acknowledgeCycle = httpsCallable<CycleScope & { pairId: string; activity: Activity }, { acknowledged: boolean }>(functions, 'acknowledgeCycle');
 export const updateCallPlan = httpsCallable<CycleScope & { pairId: string; action: CallAction; startsAt?: number; revision: number }, CallPlan>(functions, 'updateCallPlan');
 export const pairingRoster = httpsCallable<PlanScope, RosterEntry[]>(functions, 'pairingRoster');
 export const reassignPair = httpsCallable<PlanScope & { first: string; second: string; firstPair: string | null; secondPair: string | null }, { assigned: boolean }>(functions, 'reassignPair');
@@ -80,7 +80,7 @@ export const sendPartnerMessage = httpsCallable<ThreadScope & { kind: PartnerMes
 export const readPartnerMedia = httpsCallable<ThreadScope & { id: string }, { base64: string; mime: string }>(functions, 'readPartnerMedia');
 export const deletePartnerMessage = httpsCallable<ThreadScope & { id: string }, { removed: boolean }>(functions, 'deletePartnerMessage');
 export type EnrollmentTotals = { enrolled: number; paired: number; pending: number };
-export type CompletionTotals = Record<Activity | 'eligible' | 'complete', number>;
+export type CompletionTotals = Record<Activity | 'eligible' | 'complete', number> & { confirmed: Record<Activity, number> };
 export type ReportCycle = CompletionTotals & { id: string; start: string; end: string; upcoming: boolean; paired: number; pending: number };
 export type SeasonReport = {
   today: string; timeZone: string; enrollment: EnrollmentTotals; completion: CompletionTotals;

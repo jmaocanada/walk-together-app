@@ -23,7 +23,7 @@ npm.cmd run emulators:bootstrap
 npm.cmd run dev
 ```
 
-Open the URL that Vite prints. To test on a phone, connect it to the same trusted Wi-Fi as the computer, run `npm.cmd run dev -- --host`, and open the **Network** URL in the phone browser. Vite passes account and app requests to the emulators on the PC. Check-ins for published plans are stored in Firestore. Follow the [HTTPS preview instructions](docs/staging-pilot.md#local-https-preview-on-a-phone) before testing live recording on a phone.
+Open the URL that Vite prints. To test on a phone, connect it to the same trusted Wi-Fi as the computer, run `npm.cmd run dev -- --host`, and open the **Network** URL in the phone browser. Vite passes account and app requests to the emulators on the PC. Check-ins for published plans are stored in Firestore.
 
 ### Try invitation-only onboarding
 
@@ -50,12 +50,12 @@ Edit individual cycle passages and dates as needed. **Save draft** keeps the sch
 1. Start the local emulators and run `npm.cmd run dev -- --host` on the PC. Open Vite’s **Network** URL on both devices, on the same trusted Wi-Fi. Two separate browser profiles on the PC also work.
 2. In the administrator view, publish a test schedule and create a set of invitation codes. Use the same participant code to register a different fictional account on each device. Pick the same pairing group for both. Keep the administrator account in a separate browser profile if you want to test reassignment.
 3. On the PC, choose **Join this plan** from **Plans you can join**. Each season shows its earliest unfinished plan, plus the next one if the first is underway and the next starts within 14 days. For cycle testing, use a plan with a cycle that includes today. The landing page shows the current cycle and that a partner is pending. On the phone, join the same plan. Both accounts should show the other person’s display name in the cycle details and a pairing notification within a few seconds.
-4. Check off all three activities on one device. The other participant gets a notification and can open **Review partner check-in**, then select **I’ve seen this check-in**. Try it once without any uploads. A third participant in the same group stays pending until there is someone available. Joining a different plan or pairing group uses a separate waiting list.
+4. Check off one activity on one device. The other participant gets a notification and can open **Review partner check-in**, then choose **Confirm** beside that activity. Repeat for the other two. The cycle counts as complete once all three have a self check-in and partner confirmation. A third participant in the same group stays pending until there is someone available.
 5. In **Administrator → Prayer partner management**, choose a plan, select two participants by display name, review who will return to the waiting list, and confirm. Codes distinguish duplicate or missing names. Former partners keep their own check-ins. Newly assigned partners see completion after it is shared in their current pairing. Earlier browser-only progress is carried into the account when its owner first updates or shares it.
 
 The current profile only records the Brothers or Sisters pairing group. Matching prefers someone the participant has not been paired with earlier in the season. Matching across small groups can be added once that information is collected. No contact details or prayer requests appear in the partner view or notifications.
 
-The participant overview links to your checklist or your partner’s check-in when it needs your attention. Use **Past cycles** to revisit an earlier check-in.
+Check off your activities on the current-cycle card. Open the top-right **Menu** for **Past cycles**, your profile, invitation redemption, or the terms. Your active role appears above the overview. Accounts with both roles can switch using the compact role links.
 
 ### Review completion reports and read Scripture text
 
@@ -69,13 +69,13 @@ With two paired test accounts, open the same cycle of a published plan. On one d
 
 On the other device, look for the notification or open the same cycle. Confirm, decline, or suggest another time. Confirmation and cancellation appear on both devices. Notifications announce changes without including the proposed date or time. Archived cycles are read-only. When a pairing changes, the old call proposal is no longer visible, and the new pair starts with a blank schedule for that cycle.
 
-### Message and share a memorization check-in
+### Message and confirm a check-in
 
-Each person checks off their own activities. The last checkmark sends the check-in to the current partner automatically. The partner can confirm from the current cycle or from the notification. The sender then sees that their partner has seen it.
+Each person checks off their own activities. Each checkmark shares that activity with the current partner, who can confirm it independently from the cycle or notification. Unchecking an activity clears its confirmation. The other activity confirmations still count.
 
-Photos and recordings are optional. Under **Your check-in**, expand **Add a photo or recording (optional)** to take a photo, tap or hold **Record audio**, or choose a file. Preview and send it. Your partner can open the item from their check-in or **Private partner chat**. The sender can use **Delete for both** in the chat to remove the item and its stored file. Use only synthetic test content.
+Use **Private partner chat** for text messages. The sender can use **Delete for both** to remove their text from the conversation.
 
-When an administrator reassigns a participant, the former pair can read its old conversation for 30 days, but cannot send new messages or attachments. The replacement partner cannot open the former thread. After the 30-day window, the local cleanup task deletes messages and media. A participant with an admin role does not gain access through that role. Phone camera and live microphone access requires trusted HTTPS; selecting an existing file works in the local HTTP preview.
+When an administrator reassigns a participant, the former pair can read its old conversation for 30 days. The thread is read-only and expires after that window. Only the original participants can open it.
 
 ## Firebase emulators
 

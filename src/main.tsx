@@ -5,8 +5,6 @@ import { activities, messages } from './messages';
 import type { Locale } from './plan';
 import { Accounts } from './Accounts';
 import { ProgramParticipant } from './ProgramParticipant';
-import { TermsNotice } from './TermsNotice';
-import { accountMessages } from './account-messages';
 import './style.css';
 
 const localeKey = 'walk-together:locale';
@@ -29,6 +27,7 @@ function save(key: string, value: string) {
 }
 
 function App() {
+  const [menuTarget, setMenuTarget] = useState<HTMLDivElement | null>(null);
   const [locale, setLocale] = useState<Locale>(() => {
     const stored = read(localeKey);
     if (stored === 'en' || stored === 'zh-CN') return stored;
@@ -55,25 +54,21 @@ function App() {
       <header className="masthead">
         <div className="masthead-inner">
           <div className="brand"><img src={logo} width="48" height="48" alt="" /><span>{t.app}</span></div>
-          <div className="languages" role="group" aria-label={t.language}>
+          <div className="masthead-actions"><div className="languages" role="group" aria-label={t.language}>
             {(['en', 'zh-CN'] as const).map((language) => (
               <button key={language} type="button" lang={language} aria-pressed={locale === language} onClick={() => chooseLocale(language)}>{language === 'en' ? 'English' : '简体中文'}</button>
             ))}
-          </div>
+          </div><div ref={setMenuTarget} /></div>
         </div>
       </header>
       <main>
-        <Accounts locale={locale} onLocale={chooseLocale} onPreferred={loadPreferred}>
-          {(uid) => <ProgramParticipant key={uid} locale={locale}
+        <Accounts locale={locale} onLocale={chooseLocale} onPreferred={loadPreferred} menuTarget={menuTarget}>
+          {(uid, history, onHome) => <ProgramParticipant key={`${uid}:${history}`} locale={locale} history={history} onHome={onHome}
             earlierCheckIn={(id) => {
               const stored = read(`walk-together:check-in:${uid}:${id}`)?.split(',') ?? [];
               return activities.filter((activity) => stored.includes(activity));
             }} />}
         </Accounts>
-        <details className="terms-footer">
-          <summary>{accountMessages[locale].termsTitle}</summary>
-          <TermsNotice locale={locale} />
-        </details>
       </main>
     </>
   );

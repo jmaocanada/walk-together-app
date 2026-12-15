@@ -3,8 +3,8 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { nextCall, callView } = require('./call-scheduling.cjs');
 const { churchDay, churchTimeZone } = require('./calendar.cjs');
+const { activities, confirmedActivities } = require('./check-ins.cjs');
 
-const activities = ['write', 'recite', 'pray'];
 const memberCode = (uid) => uid.slice(-8).toUpperCase();
 
 function fail(code, message) {
@@ -89,10 +89,11 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
   }
 
   function checkInSummary(data, pairId) {
+    const shared = Boolean(pairId && data?.pairId === pairId);
     return {
       done: activities.filter((item) => data?.done?.[item] === true),
-      acknowledged: Boolean(pairId && data?.pairId === pairId && data?.acknowledged),
-      shared: Boolean(pairId && data?.pairId === pairId),
+      confirmed: shared ? confirmedActivities(data) : [],
+      shared,
     };
   }
 
@@ -235,14 +236,15 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         if (share && !pairId) fail('permission-denied', 'partner-required');
         const previous = record.data();
         const done = Object.fromEntries(activities.map((item) => [item, previous ? previous.done[item] === true : prior.includes(item)]));
-        const changed = (!share && done[activity] !== checked) || previous?.pairId !== pairId;
         if (!share) done[activity] = checked;
         const updatedAt = Date.now();
-        const next = { done, pairId, acknowledged: changed ? false : previous?.acknowledged === true, updatedAt };
+        const samePair = previous?.pairId === pairId;
+        const confirmed = samePair ? confirmedActivities(previous).filter((item) => done[item]) : [];
+        const next = { done, pairId, confirmed, updatedAt };
         transaction.set(ref, next);
-        const wasComplete = previous?.pairId === pairId && activities.every((item) => previous?.done?.[item] === true);
+        const newlyShared = activities.some((item) => done[item] && (!samePair || previous?.done?.[item] !== true));
         const partner = person.data().partner;
-        if (pairId && partner && !wasComplete && activities.every((item) => done[item])) {
+        if (pairId && partner && newlyShared) {
           const noticeId = createHash('sha256').update(JSON.stringify(['check-in', scope.programId, scope.planId, pairId, cycle.id, uid])).digest('hex');
           transaction.set(inbox(partner).doc(noticeId), {
             kind: 'partner-check-in', programId: scope.programId, planId: scope.planId,
@@ -255,6 +257,8 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
     acknowledgeCycle: onCall(async (request) => {
       const { uid } = await participant(request);
       const scope = scopeFor(request.data);
+      const { activity } = request.data;
+      if (!activities.includes(activity)) fail('invalid-argument', 'invalid-selection');
       const enrollment = scope.enrollments.doc(uid);
       return db.runTransaction(async (transaction) => {
         const { program, plan } = await readPlan(transaction, scope);
@@ -265,10 +269,11 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         if (current.pairId !== request.data.pairId) fail('aborted', 'pairing-changed');
         const ref = scope.enrollments.doc(current.partner).collection('checkIns').doc(cycle.id);
         const record = (await transaction.get(ref)).data();
-        if (record?.pairId !== current.pairId || !activities.every((activity) => record.done[activity] === true)) {
+        if (record?.pairId !== current.pairId || record.done?.[activity] !== true) {
           fail('failed-precondition', 'check-in-unavailable');
         }
-        transaction.update(ref, { acknowledged: true });
+        const confirmed = confirmedActivities(record);
+        if (!confirmed.includes(activity)) transaction.update(ref, { confirmed: [...confirmed, activity], acknowledged: FieldValue.delete() });
         return { acknowledged: true };
       });
     }),
