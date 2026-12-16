@@ -14,6 +14,7 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
   program: Program; plan: ProgramPlan; cycle: Cycle; locale: Locale; prior: Activity[]; onOpen: (destination: CycleDestination) => void;
 }) {
   const t = participantMessages[locale];
+  const p = pairingMessages[locale];
   const [state, setState] = useState<Participation>();
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<{ activity: Activity; checked: boolean }>();
@@ -45,22 +46,11 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
   const done = own?.done ?? prior;
   const visibleDone = pending ? activities.filter((item) => item === pending.activity ? pending.checked : done.includes(item)) : done;
   const partner = state?.partner?.checkIn;
-  const ownComplete = activities.every((activity) => done.includes(activity));
   const ownConfirmed = own?.confirmed ?? [];
-  const ownAcknowledged = ownConfirmed.length === activities.length;
-  const partnerAcknowledged = partner?.confirmed.length === activities.length;
-  const needsReview = partner?.done.some((activity) => !partner.confirmed.includes(activity)) ?? false;
-  const needsShare = Boolean(state?.partner && done.length && !own?.shared);
-  const needsOwn = !ownComplete || needsShare;
-  const showChecklist = Boolean(state?.enrolled && !state.archived && !ownAcknowledged);
-  const status = ownAcknowledged && partnerAcknowledged ? 'bothChecked' : needsReview ? 'partnerSubmitted'
-    : ownAcknowledged ? 'partnerChecked' : ownComplete && !needsOwn ? 'submitted'
-    : done.length ? 'inProgress' : partnerAcknowledged ? 'yourTurn' : 'allOutstanding';
-  const message = status === 'bothChecked' ? t.complete : needsReview ? t.canReview
-    : status === 'partnerChecked' ? t.checkedByPartner
-    : ownComplete && !state?.partner ? t.savedPending
-    : needsShare ? t.sharePrevious
-    : status === 'submitted' ? (partnerAcknowledged ? t.waitingReview : t.waitingSubmit) : t.outstanding;
+  const pendingReview = partner?.done.filter((activity) => !partner.confirmed.includes(activity)).length ?? 0;
+  const needsReview = !state?.archived && pendingReview > 0;
+  const needsShare = Boolean(state?.partner && !state.archived && done.length && !own?.shared);
+  const showChecklist = Boolean(state?.enrolled && !state.archived && ownConfirmed.length < activities.length);
 
   async function check(activity: Activity, checked: boolean) {
     if (!state || mutation.current.busy) return;
@@ -94,18 +84,26 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
       <p>{cycleDates(locale, cycle.start, cycle.end)}</p>
     </div>
     {failed ? <p role="alert">{programMessages[locale].unavailable}</p> : state ? <>
-      <strong className="cycle-state" data-state={status}>{t[status]}</strong>
-      <p>{message}</p>
-      <small role="status">{t.yourProgress(done.length)}{!state.partner && !ownComplete ? ` · ${t.waitingPair}` : ''}</small>
-      <small>{pairingMessages[locale].confirmationCount(ownConfirmed.length)}</small>
-      {showChecklist && <ActivityChecklist locale={locale} done={visibleDone} confirmed={ownConfirmed}
-        shared={Boolean(own?.shared)} disabled={Boolean(pending)} onChange={check} />}
-      {saveFailed && <p role="alert">{pairingMessages[locale].unavailable}</p>}
+      {partner && <section className="partner-progress" data-ready={needsReview} aria-label={p.theirCheckIn}>
+        <h3>{p.theirCheckIn}</h3>
+        {state.partner?.displayName && <p className="check-in-partner-name">{state.partner.displayName}</p>}
+        <p role="status">{needsReview ? p.pendingConfirmation(pendingReview)
+          : partner.done.length ? p.partnerConfirmationCount(partner.confirmed.length) : p.none}</p>
+        {needsReview && <button type="button" onClick={() => onOpen('review')}>{p.openReview}</button>}
+      </section>}
+      <section className="own-check-in" aria-label={p.checkIn}>
+        <div className="check-in-heading">
+          <h3>{p.checkIn}</h3>
+          <span className="progress" role="status">{p.activityCount(done.length)}</span>
+        </div>
+        {showChecklist && done.length < activities.length && <p>{p.checkInHelp}</p>}
+        {showChecklist && <ActivityChecklist locale={locale} done={visibleDone} confirmed={ownConfirmed}
+          shared={Boolean(own?.shared)} disabled={Boolean(pending)} onChange={check} />}
+        <p role="status">{state.partner ? p.ownConfirmationCount(ownConfirmed.length) : t.waitingPair}</p>
+        {needsShare && <button type="button" className="secondary" onClick={() => onOpen('own')}>{t.sharePrevious}</button>}
+        {saveFailed && <p role="alert">{p.unavailable}</p>}
+      </section>
     </> : <p role="status">{t.refreshing}</p>}
-    <div className="home-actions">
-      {!failed && state && needsReview && <button type="button" onClick={() => onOpen('review')}>{t.review}</button>}
-      {!failed && state && (needsShare || (needsOwn && !showChecklist)) && <button type="button" className={needsReview ? 'secondary' : undefined} onClick={() => onOpen('own')}>{t.activities}</button>}
-      <button type="button" className="secondary" onClick={() => onOpen('cycle')}>{t.open}</button>
-    </div>
+    <button type="button" className="secondary" onClick={() => onOpen('cycle')}>{t.open}</button>
   </article>;
 }

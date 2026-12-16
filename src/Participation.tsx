@@ -153,7 +153,7 @@ export function Participation({ locale, program, plan, cycle, prior, callFocus, 
           {!archived && planOpen && <button className="secondary" type="button" disabled={busy} onClick={() => void run(() => joinPlan(scope))}>{t.retryPair}</button>}
         </>}
       </div>}
-      {(state.enrolled || prior.length > 0) && <section className="own-check-in">
+      {(state.enrolled || prior.length > 0) && <section className="own-check-in" aria-label={t.checkIn}>
         <div className="check-in-heading">
           <h2 ref={ownHeading} tabIndex={-1}>{t.checkIn}</h2>
           <span className="progress" role="status">{t.activityCount(done.length)}</span>
@@ -163,7 +163,7 @@ export function Participation({ locale, program, plan, cycle, prior, callFocus, 
           disabled={busy || archived || !state.enrolled}
           onChange={(activity, checked) => void run(() => saveCycleCheckIn({ ...scope, activity, checked, prior, pairId: state.pairId }), { activity, checked })} />
         {!state.own && prior.length > 0 && !archived && <p>{t.legacy}</p>}
-        <p role="status">{t.confirmationCount(state.own?.confirmed.length ?? 0)}</p>
+        {partner && <p role="status">{t.ownConfirmationCount(state.own?.confirmed.length ?? 0)}</p>}
         {partner && done.length > 0 && !state.own?.shared && !archived && <button type="button" disabled={busy}
           onClick={() => void run(() => saveCycleCheckIn({ ...scope, prior, pairId: state.pairId }))}>{t.share}</button>}
       </section>}
