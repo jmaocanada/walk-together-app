@@ -22,5 +22,16 @@ export async function promptInstallation() {
 }
 
 export const worker = 'serviceWorker' in navigator && isSecureContext
-  ? navigator.serviceWorker.register('/service-worker.js').catch(() => undefined)
+  ? navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(() => undefined)
   : Promise.resolve(undefined);
+
+function checkForUpdate() {
+  if (document.visibilityState === 'visible') {
+    void worker.then((registration) => registration?.update()).catch(() => {});
+  }
+}
+
+document.addEventListener('visibilitychange', checkForUpdate);
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) checkForUpdate();
+});

@@ -89,6 +89,13 @@ Set `WALK_TOGETHER_PUSH_ENABLED=true` in the ignored `functions/.env.walk-togeth
 
 Using two paired test accounts, enable alerts on the receiving phone, then background the app. Check that a self check-in, private chat, and call proposal each deliver a notification and that tapping it opens the inbox. Check that notifications stop after opt-out or sign-out. The service worker caches only the public offline fallback. Firebase Cloud Messaging has no per-message charge. Functions and Firestore usage count against the project’s existing allowances. [Firebase pricing](https://firebase.google.com/pricing)
 
+### Verify an update on an installed iPhone
+
+1. Before an approved Hosting deployment, sign in with a test account in both Safari and the installed Home Screen app. Leave the installed app on the overview and return to the Home Screen so the app stays in the background.
+2. Deploy a build with an identifiable change. Check that `/`, `/index.html`, and `/admin` respond with `Cache-Control: no-store`, the service worker and manifest revalidate, and the current hashed JS and CSS are marked immutable. Request a nonexistent `/assets/example-old.js` and confirm it returns HTTP 404. Repeat the `/` check with `?inbox=1`.
+3. Resume the installed app. It may continue showing the already-open screen. On the next full navigation, check for the new build and verify the remembered sign-in, cycle data, and language. Try opening a push notification and repeat the launch in Safari. An installation already stuck in a page from before this fix may need one close and reopen to load the recovery screen for the first time.
+4. After opening the updated app online, go offline and open it again. Check for the connection message. Restore the connection and retry. Confirm the app opens with the same account and without reinstalling. On a local preview, also block the entry JavaScript request, then unblock it and select **Reload app** to exercise the separate startup recovery screen.
+
 ## Reset hosted staging
 
 The operator commands use Google Application Default Credentials with access to the dedicated staging project. Use `gcloud auth application-default login` with the appropriate Google account, or point the current shell at the credential file created by the Firebase CLI. On Windows with one Firebase CLI account, run the following from PowerShell. [Application Default Credentials setup](https://cloud.google.com/docs/authentication/provide-credentials-adc)

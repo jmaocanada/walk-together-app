@@ -7,9 +7,10 @@
     "public": "dist-staging",
     "ignore": ["firebase.staging.json", "**/.*", "**/node_modules/**"],
     "headers": [
-      { "source": "/service-worker.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
-      { "source": "/manifest.webmanifest", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      { "regex": "^/(index\\.html|admin/*)?$", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+      { "source": "/@(service-worker.js|manifest.webmanifest|offline.html)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "/assets/**", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
     ],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }]
+    "rewrites": [{ "regex": "^/admin/*$", "destination": "/index.html" }]
   }
 }

@@ -9,6 +9,7 @@ import { programMessages } from './program-messages';
 import { cycleDates } from './programs';
 import { PairInbox, Participation } from './Participation';
 import { ScriptureText } from './ScriptureText';
+import { withStartupTimeout } from './startup';
 
 type Selection = PlanScope & { cycleId: string; destination: CycleDestination; notice?: PairNotice; request: number };
 
@@ -38,7 +39,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
     async function load() {
       const version = ++revision.current;
       try {
-        const { data } = await participantHome();
+        const { data } = await withStartupTimeout(participantHome());
         if (active && version === revision.current) { setSchedule(data); setError(false); }
       } catch {
         if (active && version === revision.current) setError(true);

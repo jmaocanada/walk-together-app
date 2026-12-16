@@ -35,6 +35,10 @@ function App() {
   });
   const t = messages[locale];
 
+  useEffect(() => {
+    window.dispatchEvent(new Event('walk-together:rendered'));
+  }, []);
+
   function chooseLocale(language: Locale) {
     setLocale(language);
     save(localeKey, language);

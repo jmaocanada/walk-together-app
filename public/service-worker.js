@@ -2,22 +2,31 @@ const offlineCache = 'walk-together-offline-v1';
 const inbox = new URL('/?inbox=1', self.location.origin).href;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(offlineCache).then((cache) => cache.add('/offline.html')));
+  event.waitUntil(caches.open(offlineCache).then((cache) => cache.add(new Request('/offline.html', { cache: 'reload' }))));
+  // This worker only intercepts navigations, so open pages can keep using their existing bundles.
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(Promise.all([
-    self.clients.claim(),
-    caches.keys().then((keys) => Promise.all(keys
-      .filter((key) => key.startsWith('walk-together-offline-') && key !== offlineCache)
-      .map((key) => caches.delete(key)))),
-  ]));
+  // Keep the shared fallback and the device's push preference available across updates.
+  event.waitUntil(self.clients.claim());
 });
+
+async function navigate(request) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    return await fetch(request, { cache: 'no-store', signal: controller.signal });
+  } catch {
+    return (await caches.match('/offline.html', { cacheName: offlineCache })) ?? Response.error();
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   if (event.request.mode !== 'navigate' || event.request.method !== 'GET') return;
-  event.respondWith(fetch(event.request).catch(async () =>
-    (await caches.match('/offline.html', { cacheName: offlineCache })) ?? Response.error()));
+  event.respondWith(navigate(event.request));
 });
 
 self.addEventListener('push', (event) => {
