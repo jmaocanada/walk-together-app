@@ -9,7 +9,35 @@
     <title>Walk Together</title>
   </head>
   <body>
+    <main id="startup" style="max-width: 30rem; margin: 4rem auto; padding: 0 1rem; font: 1rem system-ui, sans-serif;">
+      <p id="startup-loading" role="status">Opening Walk Together… <span lang="zh-CN">正在打开在主里同行…</span></p>
+      <div id="startup-retry" hidden>
+        <p role="alert">Walk Together couldn’t open. Check your connection and reload.<br><span lang="zh-CN">暂时无法打开在主里同行。请检查网络后重新加载。</span></p>
+        <button type="button">Reload app <span lang="zh-CN">重新加载应用</span></button>
+      </div>
+    </main>
     <div id="root"></div>
+    <script>
+      (() => {
+        const startup = document.getElementById('startup');
+        const retry = document.getElementById('startup-retry');
+        function showRetry() {
+          document.getElementById('startup-loading').hidden = true;
+          retry.hidden = false;
+        }
+        function handleScriptError(event) {
+          if (event.target instanceof HTMLScriptElement && event.target.type === 'module') showRetry();
+        }
+        retry.querySelector('button').addEventListener('click', () => location.reload());
+        const timer = setTimeout(showRetry, 12000);
+        document.addEventListener('error', handleScriptError, true);
+        window.addEventListener('walk-together:rendered', () => {
+          clearTimeout(timer);
+          document.removeEventListener('error', handleScriptError, true);
+          startup.remove();
+        }, { once: true });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

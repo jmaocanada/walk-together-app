@@ -1,6 +1,7 @@
 export const accountMessages = {
   en: {
     welcome: 'Welcome to Walk Together',
+    sessionStalled: 'Sign-in is taking longer than expected. Check your connection and reload the app.', reloadApp: 'Reload app',
     local: 'Local preview. Use fictional contact details.', staging: 'Test site. Use contact details you can access and keep other profile details fictional.', loading: 'Loading your account…',
     signIn: 'Sign in', register: 'Create account', reset: 'Reset password', signOut: 'Sign out',
     forgotPassword: 'Forgot password?', backToSignIn: 'Back to sign in',
@@ -52,6 +53,7 @@ export const accountMessages = {
   },
   'zh-CN': {
     welcome: '欢迎来到在主里同行',
+    sessionStalled: '登录时间超出预期。请检查网络后重新加载应用。', reloadApp: '重新加载应用',
     local: '本地预览，请使用虚构的联系资料。', staging: '测试站点。请使用你能接收验证码或邮件的联系方式，其他资料请使用虚构信息。', loading: '正在加载账户…',
     signIn: '登录', register: '创建账户', reset: '重置密码', signOut: '退出登录',
     forgotPassword: '忘记密码？', backToSignIn: '返回登录',

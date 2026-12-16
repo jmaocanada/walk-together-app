@@ -5,6 +5,7 @@ import type { Locale } from './plan';
 import { programMessages } from './program-messages';
 import { bookOptions, cycleDates, generateCycles, newPlan, newProgram, referenceLine, type Cadence, type Cycle, type Program, type ProgramPlan } from './programs';
 import { ScriptureText } from './ScriptureText';
+import { withStartupTimeout } from './startup';
 
 type T = (typeof programMessages)['en'];
 
@@ -116,7 +117,7 @@ export function ProgramAdmin({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     let active = true;
-    listPrograms({ admin: true }).then(({ data }) => { if (active) setCatalog(data); })
+    withStartupTimeout(listPrograms({ admin: true })).then(({ data }) => { if (active) setCatalog(data); })
       .catch((failure: unknown) => { if (active) setError(failure); });
     return () => { active = false; };
   }, [loadAttempt]);

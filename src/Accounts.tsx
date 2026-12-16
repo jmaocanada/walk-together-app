@@ -15,6 +15,7 @@ import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
 import { Reports } from './Reports';
+import { startupTimeout, withStartupTimeout } from './startup';
 
 const emailAction = isStaging ? { url: window.location.origin } : undefined;
 
@@ -457,7 +458,7 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
   }, [isParticipant, locale, user.uid]);
   useEffect(() => {
     let active = true;
-    getAccount().then(({ data }) => {
+    withStartupTimeout(getAccount()).then(({ data }) => {
       if (!active) return;
       setAccount(data.account);
       setHasInvitation(data.hasInvitation);
@@ -516,12 +517,21 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
 export function Accounts(props: AccountProps) {
   const t = accountMessages[props.locale];
   const [session, setSession] = useState<{ user: User; verified: boolean } | null>();
+  const [sessionStalled, setSessionStalled] = useState(false);
   const [page, setPage] = useState<AccountPage>('home');
   const action = useAction(t);
-  useEffect(() => onAuthStateChanged(auth, (user) => {
-    setSession(user ? { user, verified: user.emailVerified || Boolean(user.phoneNumber && !user.email) } : null);
-  }), []);
-  if (session === undefined) return <p role="status">{t.loading}</p>;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSessionStalled(true), startupTimeout);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      window.clearTimeout(timer);
+      setSession(user ? { user, verified: user.emailVerified || Boolean(user.phoneNumber && !user.email) } : null);
+    });
+    return () => { window.clearTimeout(timer); unsubscribe(); };
+  }, []);
+  if (session === undefined) return sessionStalled ? <section className="card account-panel">
+    <p role="alert">{t.sessionStalled}</p>
+    <button type="button" onClick={() => window.location.reload()}>{t.reloadApp}</button>
+  </section> : <p role="status">{t.loading}</p>;
   const onSignOut = session ? () => void action.run(async () => {
     try { await stopPush(session.user.uid); } finally { await signOut(auth); }
   }) : undefined;
