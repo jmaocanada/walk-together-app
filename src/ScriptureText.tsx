@@ -58,6 +58,6 @@ export function ScriptureText({ scope, references, locale, edition: selectedEdit
           : passage && !noText && <p>{t.noPassageText}</p>}
       </li>;
     })}</ul>
-    {loaded?.data && !noText && <small><a href={loaded.data.source} target="_blank" rel="noreferrer">{loaded.data.attribution}</a></small>}
+    {loaded?.data && !noText && <small>{loaded.data.attribution}</small>}
   </div>;
 }

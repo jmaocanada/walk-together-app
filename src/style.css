@@ -115,10 +115,7 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .home-plan .tasks { width: 100%; margin: 0; }
 .home-plan > div:first-child p { color: var(--muted); }
 .participant-title + .home-plan { margin-bottom: 1rem; }
-.home-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.cycle-state { display: inline-block; background: #ecebe0; border-radius: .5rem; padding: .38rem .65rem; }
-.cycle-state[data-state="partnerSubmitted"] { background: #f5e5b4; }
-.cycle-state[data-state="bothChecked"], .cycle-state[data-state="partnerChecked"], .cycle-state[data-state="submitted"] { background: #e1eddf; }
+.home-plan > :is(.own-check-in, .partner-progress) { justify-self: stretch; margin-block: 0; }
 .participant-cycle-nav { width: 100%; max-width: none; margin-bottom: 1rem; display: grid; justify-items: start; gap: .75rem; }
 .participant-cycle-nav h1 { margin: .2rem 0 0; }
 .participant-cycle-nav label { width: min(100%, 24rem); }
@@ -181,10 +178,14 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .prayer-call > p, .call-summary { margin-top: .5rem; }
 .call-summary { background: #e8efe5; border-radius: .5rem; padding: .65rem; }
 .own-check-in, .partner-progress { padding: clamp(.8rem, 2vw, 1.1rem); border: 1px solid #bdcebf; border-radius: .8rem; }
+.own-check-in { background: #f3f6ef; border-inline-start: .28rem solid #698775; }
 .own-check-in .tasks { margin: 0; }
+.own-check-in h3, .partner-progress h3 { margin: 0; font-size: 1.15rem; }
 .own-check-in h2, .partner-progress h2 { scroll-margin-top: 1rem; }
-.partner-progress { background: #f3f6ef; }
-.partner-progress[data-ready="true"] { background: #e8efe5; border-color: #698775; }
+.partner-progress { background: #fbf5e4; border-color: #ddcca1; border-inline-start: .28rem solid #b0823d; }
+.partner-progress[data-ready="true"] { background: #faf0d2; border-color: #b0823d; }
+.check-in-partner-name { color: var(--muted); overflow-wrap: anywhere; }
+.own-check-in > button, .partner-progress > button { justify-self: start; }
 .partner-shared { border-top: 1px solid var(--line); padding-top: .65rem; }
 .partner-shared h3 { margin: 0 0 .4rem; font-size: 1rem; }
 .partner-activities { display: grid; gap: .35rem; margin: .1rem 0; padding: 0; list-style: none; }
