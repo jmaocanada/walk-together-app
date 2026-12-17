@@ -14,6 +14,7 @@ const reportEndpoints = require('./reports.cjs');
 const scriptureEndpoints = require('./scripture-text.cjs');
 const partnerEndpoints = require('./partner-sharing.cjs');
 const pushEndpoints = require('./push-notifications.cjs');
+const cycleReminders = require('./cycle-reminders.cjs');
 
 const local = process.env.FUNCTIONS_EMULATOR === 'true';
 const phoneAuthEnabled = local || process.env.WALK_TOGETHER_PHONE_AUTH_ENABLED === 'true';
@@ -269,3 +270,5 @@ exports.cleanupStagingPartnerContent = onSchedule({ schedule: 'every 1 hours', m
   requireAppEnvironment();
   if (!local) await sweepPartnerContent(db);
 });
+
+exports.notifyCycleStarts = cycleReminders(db, organization, requireAppEnvironment);

@@ -89,6 +89,12 @@ Set `WALK_TOGETHER_PUSH_ENABLED=true` in the ignored `functions/.env.walk-togeth
 
 Using two paired test accounts, enable alerts on the receiving phone, then background the app. Check that a self check-in, private chat, and call proposal each deliver a notification and that tapping it opens the inbox. Check that notifications stop after opt-out or sign-out. The service worker caches only the public offline fallback. Firebase Cloud Messaging has no per-message charge. Functions and Firestore usage count against the project’s existing allowances. [Firebase pricing](https://firebase.google.com/pricing)
 
+### Verify cycle-start reminders
+
+The `notifyCycleStarts` job runs daily at 4 a.m. in `America/Toronto`. Each cycle starting that day gets one inbox notice per active participant enrolled in its published plan when the job runs, including participants waiting for a prayer partner. Participants who enabled device notifications also receive a push alert. The inbox item opens the cycle.
+
+With the local emulators running, run `node --test scripts/cycle-reminders.test.cjs` to check date selection, recipient eligibility, and retry behavior. After an approved Functions and Hosting deployment, verify the daily job in Cloud Scheduler. Use an enrolled account with push enabled and a cycle starting on the test date to check both the device alert and inbox.
+
 ### Verify an update on an installed iPhone
 
 1. Before an approved Hosting deployment, sign in with a test account in both Safari and the installed Home Screen app. Leave the installed app on the overview and return to the Home Screen so the app stays in the background.

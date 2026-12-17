@@ -29,7 +29,8 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
   const focusRequest = useRef(0);
   const pageTitle = useRef<HTMLHeadingElement>(null);
   const historyReady = history && Boolean(schedule);
-  const pageRequest = selection && !selection.notice && selection.destination === 'cycle' ? selection.request : undefined;
+  const pageRequest = selection?.destination === 'cycle' && (!selection.notice || selection.notice.kind === 'cycle-started')
+    ? selection.request : undefined;
   useEffect(() => {
     if (pageRequest || (!selection && (historyReady || focusRequest.current > 0))) pageTitle.current?.focus();
   }, [pageRequest, selection, historyReady]);
@@ -120,7 +121,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
           prior={earlierCheckIn(`${planKey(selected.scope)}:${assignment.id}`)} planOpen={selected.membership.open}
           ownFocus={selection.destination === 'own' ? selection.request : undefined}
           reviewFocus={selection.destination === 'review' ? selection.request : undefined}
-          callFocus={selection.notice && !thread ? selection.request : undefined}
+          callFocus={selection.notice?.kind.startsWith('call-') ? selection.request : undefined}
           threadFocus={thread ? { request: selection.request, pairId: selection.notice?.threadId, review } : undefined} />
       </div>
     </> : history ? <section className="card account-panel cycle-history account-page">
