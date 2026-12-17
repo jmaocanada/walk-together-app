@@ -4,11 +4,13 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { warn } = require('firebase-functions/logger');
+const { churchDay } = require('./calendar.cjs');
 
 const subjects = {
   'partner-check-in': { en: 'Check-in update', 'zh-CN': '打卡更新' },
   'partner-message': { en: 'New private message', 'zh-CN': '新的私聊消息' },
   'call-proposed': { en: 'Call time proposed', 'zh-CN': '有新的通话时间提议' },
+  'cycle-started': { en: 'A new cycle has started', 'zh-CN': '新打卡周期已开始' },
 };
 const bodies = { en: 'Open Walk Together to see the update.', 'zh-CN': '打开「在主里同行」查看更新。' };
 const invalidTokens = new Set(['messaging/invalid-registration-token', 'messaging/registration-token-not-registered']);
@@ -50,12 +52,16 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
     ...(enabled && { pushPartnerUpdate: onDocumentWritten(`${organization.path}/inboxes/{uid}/items/{noticeId}`, async (event) => {
       const notice = event.data?.after.data();
       const previous = event.data?.before.data();
-      if (!notice || notice.read || !notice.threadId || !Object.hasOwn(subjects, notice.kind)
+      const cycleStarted = notice?.kind === 'cycle-started';
+      if (!notice || notice.read || (!cycleStarted && !notice.threadId) || !Object.hasOwn(subjects, notice.kind)
         || previous?.createdAt === notice.createdAt || notice.createdAt < Date.now() - lifetimeSeconds * 1000) return;
       const { uid, noticeId } = event.params;
       const enrollment = await organization.collection('programs').doc(notice.programId)
         .collection('participation').doc(notice.planId).collection('enrollments').doc(uid).get();
-      if (enrollment.data()?.pairId !== notice.threadId) return;
+      if (cycleStarted) {
+        const withdrawnAt = enrollment.data()?.withdrawnAt;
+        if (!enrollment.exists || (Number.isFinite(withdrawnAt) && churchDay(withdrawnAt) <= churchDay(Date.now()))) return;
+      } else if (enrollment.data()?.pairId !== notice.threadId) return;
 
       const targets = await devices.where('uid', '==', uid).limit(20).get();
       await Promise.all(targets.docs.map(async (target) => {
@@ -73,7 +79,7 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
           if (invalidTokens.has(error.code)) {
             await target.ref.delete({ lastUpdateTime: target.updateTime }).catch(() => {});
           } else {
-            warn('Partner push delivery failed', { code: error.code ?? 'unknown' });
+            warn('Push delivery failed', { code: error.code ?? 'unknown' });
           }
         }
       }));
