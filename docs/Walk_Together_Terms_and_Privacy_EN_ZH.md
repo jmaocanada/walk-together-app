@@ -2,17 +2,17 @@
 
 **Terms of Use and Privacy Notice | 使用条款与隐私说明**
 
-Pilot version 1.3 applies when accepted. The church or ministry that issued your invitation operates the pilot. Its ministry coordinator is your first contact for privacy and account requests.
+Version 1.4 applies when accepted. The church or ministry that issued your invitation operates Walk Together. Its ministry coordinator is your first contact for privacy and account requests.
 
-试用版 1.3 自您接受之日起适用。发出邀请的教会或事工负责运营试用项目。有关隐私及账号的请求，请先联系该事工的协调同工。
+1.4 版自您接受之日起适用。发出邀请的教会或事工负责运营「在主里同行」。有关隐私及账号的请求，请先联系该事工的协调同工。
 
 ## English
 
 ### 1. Taking part
 
-Walk Together is an invitation-only pilot for adults. It helps you memorize Scripture and check in with a prayer partner. Participation is voluntary. Use your own account, keep your password and verification codes private, and report suspected account misuse to your ministry coordinator. If you prefer to participate without the app, ask the coordinator about other ways to take part.
+Walk Together is an invitation-only app for adults. It helps you memorize Scripture and check in with a prayer partner. Participation is voluntary. Use your own account, keep your password and verification codes private, and report suspected account misuse to your ministry coordinator. If you prefer to participate without the app, ask the coordinator about other ways to take part.
 
-Treat other participants with respect. Do not harass anyone, post unlawful content, or try to access another pair’s records. The ministry may restrict access to protect participants or address misuse. The pilot may change or end. Contact the coordinator if you have questions about your records.
+Treat other participants with respect. Do not harass anyone, post unlawful content, or try to access another pair’s records. The ministry may restrict access to protect participants or address misuse. The service may change or end. Contact the coordinator if you have questions about your records.
 
 ### 2. Information we use
 
@@ -36,7 +36,7 @@ If you enable device notifications, we use a Firebase Cloud Messaging registrati
 
 ### 6. How long we keep information
 
-We keep account, enrolment, pairing, and check-in records while needed to run the pilot and preserve access to past cycles. Acceptance records help document what you agreed to. These records have no automatic deletion date in the pilot. We will explain what we can remove, what must be retained and why, and any applicable backup expiry when responding to a removal request.
+We keep account, enrolment, pairing, and check-in records while needed to run Walk Together and preserve access to past cycles. Acceptance records help document what you agreed to. These records have no automatic deletion date. We will explain what we can remove, what must be retained and why, and any applicable backup expiry when responding to a removal request.
 
 While the pairing and season remain active, private chat messages have no fixed expiry. When a pairing ends or its season is archived, the original two participants can read the thread for up to 30 days from the earlier of those events. After that, app access expires and scheduled cleanup removes the messages. A replacement partner cannot open the former thread. You can use Delete for both on your own messages to remove them from the app earlier. Deletion cannot erase copies someone already saved.
 
@@ -46,11 +46,11 @@ Contact the ministry coordinator who gave you your invitation to ask about priva
 
 ## 简体中文
 
-### 1. 参加试用
+### 1. 参加计划
 
-「在主里同行」是仅限受邀成年人参加的试用项目，帮助您背诵经文并与祷伴打卡。参加出于自愿。请使用自己的账号，妥善保管密码和验证码。如发现账号可能被他人使用，请告知事工协调同工。如果您希望不用应用也能参加，请向协调同工了解其他参与方式。
+「在主里同行」是面向受邀成年人的应用，帮助您背诵经文并与祷伴打卡。参加出于自愿。请使用自己的账号，妥善保管密码和验证码。如发现账号可能被他人使用，请告知事工协调同工。如果您希望不用应用也能参加，请向协调同工了解其他参与方式。
 
-请尊重其他参与者。请勿骚扰他人、发布违法内容，或试图访问其他祷伴的记录。为保护参与者或处理滥用行为，事工方可限制账号访问。试用项目可能调整或结束。如对您的记录有疑问，请联系协调同工。
+请尊重其他参与者。请勿骚扰他人、发布违法内容，或试图访问其他祷伴的记录。为保护参与者或处理滥用行为，事工方可限制账号访问。服务可能调整或结束。如对您的记录有疑问，请联系协调同工。
 
 ### 2. 我们使用的信息
 
@@ -74,7 +74,7 @@ Contact the ministry coordinator who gave you your invitation to ask about priva
 
 ### 6. 保存期限
 
-我们在运行试用项目和提供过往周期记录所需的期间保存账号、报名、配对及打卡资料。同意记录用于记录您接受的内容。试用期间，这些记录没有自动删除日期。收到删除请求后，我们会说明哪些资料可以删除、哪些资料须保留及理由，以及适用的备份到期时间。
+我们在运行「在主里同行」和提供过往周期记录所需的期间保存账号、报名、配对及打卡资料。同意记录用于记录您接受的内容。这些记录没有自动删除日期。收到删除请求后，我们会说明哪些资料可以删除、哪些资料须保留及理由，以及适用的备份到期时间。
 
 配对和所属年度计划仍有效时，聊天记录没有固定的自动删除期限。配对结束或所属年度计划归档后，以先发生的事件为准，原配对双方可在 30 天内查看聊天记录。期满后，应用内的访问权限失效，系统会定期清理消息。新祷伴无法查看原配对的聊天记录。您可以对自己发送的消息使用「为双方删除」，提前从应用中移除。删除无法清除他人已保存的副本。
 

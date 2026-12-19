@@ -99,6 +99,8 @@ With the local emulators running, run `node --test scripts/cycle-reminders.test.
 
 ### Verify an update on an installed iPhone
 
+The footer shows the build ID on the sign-in screen and after sign-in. It is generated when the web bundle is built and uses the UTC format `YYYYMMDD-HHmmss.SSS`. Compare the installed app’s ID with the current hosted build when investigating an update.
+
 1. Before an approved Hosting deployment, sign in with a test account in both Safari and the installed Home Screen app. Leave the installed app on the overview and return to the Home Screen so the app stays in the background.
 2. Deploy a build with an identifiable change. Check that `/`, `/index.html`, and `/admin` respond with `Cache-Control: no-store`, the service worker and manifest revalidate, and the current hashed JS and CSS are marked immutable. Request a nonexistent `/assets/example-old.js` and confirm it returns HTTP 404. Repeat the `/` check with `?inbox=1`.
 3. Resume the installed app. It may continue showing the already-open screen. On the next full navigation, check for the new build and verify the remembered sign-in, cycle data, and language. Try opening a push notification and repeat the launch in Safari. An installation already stuck in a page from before this fix may need one close and reopen to load the recovery screen for the first time.

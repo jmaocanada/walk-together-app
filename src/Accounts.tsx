@@ -15,6 +15,7 @@ import type { Locale } from './plan';
 import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
 import { Reports } from './Reports';
+import { AppearanceSettings, type Appearance } from './AppearanceSettings';
 import { startupTimeout, withStartupTimeout } from './startup';
 
 const emailAction = isStaging ? { url: window.location.origin } : undefined;
@@ -258,7 +259,7 @@ function SignedOutHome({ locale }: { locale: Locale }) {
   const t = accountMessages[locale];
   return <>
     <h1 className="entry-heading">{t.welcome}</h1>
-    <p className="entry-note">{isStaging ? t.staging : t.local}</p>
+    <p className="entry-note">{isStaging ? t.hostedEntry : t.local}</p>
     <div className="entry-grid">
       <InvitationEntry locale={locale} />
       <SignIn locale={locale} />
@@ -398,6 +399,7 @@ function AdminWorkspace({ locale }: { locale: Locale }) {
 
 type AccountPage = 'home' | 'profile' | 'invite' | 'terms' | 'history' | 'install' | 'notifications';
 type AccountProps = { locale: Locale; onLocale: (locale: Locale) => void; onPreferred: (locale: Locale) => void;
+  appearance: Appearance; onAppearance: (appearance: Appearance) => void;
   menuTarget: HTMLElement | null; children: (uid: string, history: boolean, onHome: () => void) => ReactNode };
 type MenuProps = { page: AccountPage; onPage: (page: AccountPage) => void; onSignOut?: () => void };
 
@@ -423,7 +425,7 @@ function AccountMenu({ target, locale, page, onPage, onSignOut, member, particip
     <summary aria-label={t.menu} title={t.menu}><span aria-hidden="true">☰</span></summary>
     <div className="account-menu-items">
       {page !== 'home' && <button type="button" onClick={() => choose('home')}>{t.backToApp}</button>}
-      {member && <button type="button" onClick={() => choose('profile')}>{t.profile}</button>}
+      {member && <button type="button" onClick={() => choose('profile')}>{t.settings}</button>}
       {participant && <button type="button" onClick={() => choose('history')}>{t.history}</button>}
       {member && <button type="button" onClick={() => choose('invite')}>{t.addInvitation}</button>}
       <button type="button" onClick={() => choose('install')}>{t.installApp}</button>
@@ -446,7 +448,7 @@ function AccountPanel({ title, locale, onHome, children }: {
   </section>;
 }
 
-function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children, page, onPage, onSignOut }: AccountProps & MenuProps & { user: User }) {
+function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, appearance, onAppearance, children, page, onPage, onSignOut }: AccountProps & MenuProps & { user: User }) {
   const t = accountMessages[locale];
   const [account, setAccount] = useState<Account | null>();
   const [hasInvitation, setHasInvitation] = useState(false);
@@ -503,9 +505,18 @@ function MemberArea({ user, locale, onLocale, onPreferred, menuTarget, children,
       : page === 'notifications' && isParticipant ? <AccountPanel title={t.deviceNotifications} locale={locale} onHome={onHome}>
         <PushSettings locale={locale} uid={user.uid} />
       </AccountPanel>
-      : page === 'profile' ? <AccountPanel title={t.profile} locale={locale} onHome={onHome}>
-        <DisplayNameProfile account={account} locale={locale}
-          onSaved={(displayName) => setAccount({ ...account, profile: { ...account.profile, displayName } })} />
+      : page === 'profile' ? <AccountPanel title={t.settings} locale={locale} onHome={onHome}>
+        <AppearanceSettings locale={locale} appearance={appearance} onChange={onAppearance} />
+        <section className="settings-profile">
+          <h2>{t.myInformation}</h2>
+          <dl>
+            {account.profile.email && <div><dt>{t.email}</dt><dd>{account.profile.email}</dd></div>}
+            {account.profile.phone && <div><dt>{t.phone}</dt><dd>{account.profile.phone}</dd></div>}
+            {account.profile.group && <div><dt>{t.group}</dt><dd>{t[account.profile.group]}</dd></div>}
+          </dl>
+          <DisplayNameProfile account={account} locale={locale}
+            onSaved={(displayName) => setAccount({ ...account, profile: { ...account.profile, displayName } })} />
+        </section>
       </AccountPanel>
       : page === 'invite' ? <AccountPanel title={t.addInvitation} locale={locale} onHome={onHome}>{inviteForm}</AccountPanel>
       : page === 'history' && isParticipant ? children(user.uid, true, onHome)

@@ -19,7 +19,10 @@ export default defineConfig(({ mode }) => {
     throw new Error('Set both WALK_TOGETHER_TLS_CERT and WALK_TOGETHER_TLS_KEY to enable local HTTPS.');
   }
 
+  // Stamp the bundle once so every device running it reports the same build.
+  const buildId = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').replace(/Z$/, '');
   return {
+    define: { __APP_BUILD_ID__: JSON.stringify(buildId) },
     build: { outDir: mode === 'staging' ? 'dist-staging' : 'dist' },
     server: {
       https: certificate && key ? { cert: readFileSync(certificate), key: readFileSync(key) } : undefined,
