@@ -201,6 +201,7 @@ async function checkReports(admin, participant, outsider) {
   const title = { en: 'Report fixture', 'zh-CN': '统计示例' };
   const programId = randomUUID();
   const ref = church.collection('programs').doc(programId);
+  const reportMember = church.collection('members').doc(`${programId}-report-a`);
   const references = [{ book: 'EPH', passage: '1:3' }, { book: 'EPH', passage: '1:4' }, { book: 'EPH', passage: '2:4-5' }];
   const cycle = (id, start, end) => ({ id, start: day(start), end: day(end), references });
   const plans = [
@@ -219,11 +220,12 @@ async function checkReports(admin, participant, outsider) {
       }
     }
     const allDone = { write: true, recite: true, pray: true };
-    enrollment('alpha', 'fixture-a', { joinedAt: timestamp(-9), pairId: 'pair-one' }, { early: allDone, current: { write: true }, upcoming: allDone },
+    batch.set(reportMember, { profile: { displayName: '陈，"示例"', email: 'report-fixture@example.test' } });
+    enrollment('alpha', reportMember.id, { joinedAt: timestamp(-9), pairId: 'pair-one' }, { early: allDone, current: { write: true }, upcoming: allDone },
       { early: { acknowledged: true }, current: { confirmed: ['write'] }, upcoming: { confirmed: ['write', 'recite', 'pray'] } });
     enrollment('alpha', 'fixture-b', { joinedAt: timestamp(0), pairId: null }, { early: allDone, current: allDone });
     enrollment('alpha', 'fixture-c', { joinedAt: timestamp(-9), withdrawnAt: timestamp(-3), pairId: null }, { early: { write: true, pray: true }, current: allDone });
-    enrollment('beta', 'fixture-a', { joinedAt: timestamp(-2), pairId: null }, { current: { recite: true } });
+    enrollment('beta', reportMember.id, { joinedAt: timestamp(-2), pairId: null }, { current: { recite: true } });
     await batch.commit();
 
     assert.equal((await call('completionReport', { programId }, participant.token)).error?.message, 'admin-required');
@@ -236,9 +238,28 @@ async function checkReports(admin, participant, outsider) {
     assert.deepEqual(report.plans[0].cycles[1].confirmed, { write: 1, recite: 0, pray: 0 });
     assert.deepEqual(report.plans[0].completion.confirmed, { write: 2, recite: 1, pray: 1 });
     assert.equal(report.plans[2].cycles[0].eligible, 0);
-    assert(!JSON.stringify(report).includes('fixture-a'));
+    assert.deepEqual(report.plans[0].cycles.map(({ checkedIn }) => checkedIn), [2, 2, 0]);
+    assert.deepEqual(report.plans[0].participants.find(({ displayName }) => displayName === '陈，"示例"'), {
+      code: 'REPORT-A', displayName: '陈，"示例"', eligible: 2, selfCheckIns: 4, confirmations: 4, completedCycles: 1,
+    });
+    assert.equal(report.plans[1].participants[0].selfCheckIns, 1);
+    assert(!JSON.stringify(report).includes(reportMember.id));
+    assert(!JSON.stringify(report).includes('report-fixture@example.test'));
+    const detailsRequest = { programId, planId: 'alpha' };
+    assert.equal((await call('checkInReportDetails', detailsRequest)).error?.status, 'UNAUTHENTICATED');
+    assert.equal((await call('checkInReportDetails', detailsRequest, participant.token)).error?.message, 'admin-required');
+    const details = (await call('checkInReportDetails', detailsRequest, admin.token)).result;
+    assert.equal(details.nextCursor, null);
+    assert.equal(details.rows.length, 4);
+    assert.deepEqual(details.rows.find(({ code, cycleNumber }) => code === 'REPORT-A' && cycleNumber === 1), {
+      code: 'REPORT-A', displayName: '陈，"示例"', cycleNumber: 1, start: day(-8), end: day(-2),
+      done: ['write', 'recite', 'pray'], confirmed: ['write', 'recite', 'pray'], complete: true,
+    });
+    assert.equal(details.rows.filter(({ code }) => code === 'IXTURE-B')[0].cycleNumber, 2);
+    assert(!JSON.stringify(details).includes('report-fixture@example.test'));
     await ref.update({ status: 'archived' });
     assert.deepEqual((await call('completionReport', { programId }, admin.token)).result, report);
+    assert.deepEqual((await call('checkInReportDetails', detailsRequest, admin.token)).result, details);
 
     const request = { programId, planId: 'alpha', cycleId: 'early' };
     assert.equal((await call('cycleScripture', { ...request, edition: 'web' }, outsider.token)).error?.message, 'membership-required');
@@ -257,6 +278,7 @@ async function checkReports(admin, participant, outsider) {
     assert.equal(span, 'Fixture 1:2\nFixture 1:3\nFixture 2:1\nFixture 2:2');
     await ref.update({ status: 'draft' });
     assert.equal((await call('completionReport', { programId }, admin.token)).error?.message, 'invalid-selection');
+    assert.equal((await call('checkInReportDetails', detailsRequest, admin.token)).error?.message, 'invalid-selection');
     assert.equal((await call('cycleScripture', { ...request, edition: 'web' }, participant.token)).error?.message, 'invalid-selection');
     assert.equal((await call('previewScripture', { edition: 'cus', references }, participant.token)).error?.message, 'admin-required');
     assert.equal((await call('previewScripture', { edition: 'cus', references: [{ book: 'EPH', passage: 'nope' }] }, admin.token)).error?.message, 'invalid-selection');
@@ -265,6 +287,7 @@ async function checkReports(admin, participant, outsider) {
     assert.deepEqual(zh.passages.map(({ text, ...reference }) => reference), references);
   } finally {
     await db.recursiveDelete(ref);
+    await reportMember.delete();
   }
 }
 
