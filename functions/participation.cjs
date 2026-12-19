@@ -1,9 +1,11 @@
-const { createHash, randomInt } = require('node:crypto');
+const { createHash } = require('node:crypto');
 const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { nextCall, callView } = require('./call-scheduling.cjs');
 const { churchDay, churchTimeZone } = require('./calendar.cjs');
 const { activities, confirmedActivities } = require('./check-ins.cjs');
+const { activeEnrollment, pairingOpen, pairingScope, pairingLock, inbox: participantInbox, notifyPairing, savePair, drawPartner } = require('./plan-pairing.cjs');
+const { checkInStreak } = require('./check-in-streak.cjs');
 
 const memberCode = (uid) => uid.slice(-8).toUpperCase();
 
@@ -50,8 +52,7 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
     const programId = validId(data?.programId);
     const planId = validId(data?.planId);
     const program = organization.collection('programs').doc(programId);
-    const scope = program.collection('participation').doc(planId);
-    return { program, programId, planId, scope, enrollments: scope.collection('enrollments'), pairs: scope.collection('pairs') };
+    return pairingScope(program, planId);
   }
 
   async function readPlan(transaction, scope) {
@@ -62,30 +63,11 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
   }
 
   function inbox(uid) {
-    return organization.collection('inboxes').doc(uid).collection('items');
+    return participantInbox(organization, uid);
   }
 
   function callPlan(scope, pairId, cycleId) {
     return scope.pairs.doc(pairId).collection('callPlans').doc(cycleId);
-  }
-
-  function notify(transaction, scope, uid, pair, kind, at) {
-    transaction.create(inbox(uid).doc(`${pair.id}-${kind}`), {
-      kind, programId: scope.programId, planId: scope.planId, createdAt: at, read: false,
-    });
-  }
-
-  function history(scope, uid) {
-    return scope.program.collection('pairingHistory').doc(uid);
-  }
-
-  function savePair(transaction, scope, pair, [first, second], group, assignedBy, at) {
-    transaction.create(pair, { members: [first, second], group, assignedBy, startedAt: at });
-    for (const [uid, partner] of [[first, second], [second, first]]) {
-      transaction.set(scope.enrollments.doc(uid), { group, partner, pairId: pair.id }, { merge: true });
-      transaction.set(history(scope, uid), { partners: FieldValue.arrayUnion(partner) }, { merge: true });
-      notify(transaction, scope, uid, pair, 'paired', at);
-    }
   }
 
   function checkInSummary(data, pairId) {
@@ -112,13 +94,13 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
       });
       const enrollments = plans.length ? await db.getAll(...plans.map(({ ref }) => ref)) : [];
       return {
-        today, programs,
+        today, programs, streak: await checkInStreak(db, plans, enrollments, today),
         plans: plans.map(({ program, plan, visible }, index) => {
           const enrollment = enrollments[index].data();
           return {
             programId: program.id, planId: plan.id, enrolled: Boolean(enrollment),
             open: planIsOpen(program, plan, today), visible,
-            active: Boolean(enrollment && !(Number.isFinite(enrollment.withdrawnAt) && churchDay(enrollment.withdrawnAt) <= today)),
+            active: activeEnrollment(enrollment, today),
           };
         }),
       };
@@ -128,27 +110,21 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
       const scope = scopeFor(request.data);
       const enrollment = scope.enrollments.doc(uid);
       const pair = scope.pairs.doc();
-      const lock = scope.scope.collection('matching').doc(group);
       return db.runTransaction(async (transaction) => {
         const { program, plan } = await readPlan(transaction, scope);
         requirePublished(program);
         const current = (await transaction.get(enrollment)).data();
         if (current?.pairId) return { joined: true };
-        if (!planIsOpen(program, plan, churchDay(Date.now()))) fail('failed-precondition', 'plan-not-open');
+        const now = Date.now();
+        const today = churchDay(now);
+        if (!planIsOpen(program, plan, today)) fail('failed-precondition', 'plan-not-open');
         if (current && current.group !== group) fail('failed-precondition', 'group-changed');
 
         // Serialize draws within each plan and group, including two joins into an empty queue.
-        const [draw, past] = await transaction.getAll(lock, history(scope, uid));
-        const candidates = await transaction.get(scope.enrollments.where('group', '==', group).where('pairId', '==', null));
-        const pending = candidates.docs.filter((item) => item.id !== uid);
-        const prior = new Set(past.data()?.partners ?? []);
-        const fresh = pending.filter((item) => !prior.has(item.id));
-        const pool = fresh.length ? fresh : pending;
-        const chosen = pool.length ? pool[randomInt(pool.length)] : null;
-        const now = Date.now();
-        transaction.set(lock, { version: (draw.data()?.version ?? 0) + 1 });
+        const chosen = await pairingOpen(transaction, scope, program, plan, now)
+          ? await drawPartner(transaction, scope, uid, group, today) : null;
         if (!current) transaction.create(enrollment, { group, pairId: null, partner: null, joinedAt: now });
-        if (chosen) savePair(transaction, scope, pair, [uid, chosen.id], group, null, now);
+        if (chosen) savePair(transaction, organization, scope, pair, [uid, chosen], group, null, now, true);
         return { joined: true };
       });
     }),
@@ -274,7 +250,18 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
           fail('failed-precondition', 'check-in-unavailable');
         }
         const confirmed = confirmedActivities(record);
-        if (!confirmed.includes(activity)) transaction.update(ref, { confirmed: [...confirmed, activity], acknowledged: FieldValue.delete() });
+        if (confirmed.includes(activity)) return { acknowledged: true };
+        const next = [...confirmed, activity];
+        const now = Date.now();
+        const today = churchDay(now);
+        if (next.length === activities.length && cycle.start <= today && today <= cycle.end) {
+          const milestone = scope.scope.collection('cycleMilestones').doc(cycle.id);
+          const [own, first] = await transaction.getAll(enrollment.collection('checkIns').doc(cycle.id), milestone);
+          if (!first.exists && own.data()?.pairId === current.pairId && confirmedActivities(own.data()).length === activities.length) {
+            transaction.create(milestone, { createdAt: now });
+          }
+        }
+        transaction.update(ref, { confirmed: next, acknowledged: FieldValue.delete() });
         return { acknowledged: true };
       });
     }),
@@ -301,24 +288,25 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
       if (first === second) fail('invalid-argument', 'same-participant');
       const pair = scope.pairs.doc();
       return db.runTransaction(async (transaction) => {
-        const { program } = await readPlan(transaction, scope);
+        const { program, plan } = await readPlan(transaction, scope);
         requirePublished(program);
         const [a, b] = (await transaction.getAll(scope.enrollments.doc(first), scope.enrollments.doc(second))).map((item) => item.data());
         if (!a || !b || a.group !== b.group) fail('invalid-argument', 'same-group-required');
         if (a.pairId && a.pairId === b.pairId) return { assigned: true };
         if (a.pairId !== request.data.firstPair || b.pairId !== request.data.secondPair) fail('aborted', 'pairing-changed');
-        const lock = scope.scope.collection('matching').doc(a.group);
+        const lock = pairingLock(scope, a.group);
         const draw = (await transaction.get(lock)).data();
         const now = Date.now();
+        const notify = await pairingOpen(transaction, scope, program, plan, now);
         transaction.set(lock, { version: (draw?.version ?? 0) + 1 });
         for (const former of [a, b]) {
           if (!former.pairId || !former.partner) continue;
           const formerPair = scope.pairs.doc(former.pairId);
           transaction.update(formerPair, { endedAt: now, endedBy: admin });
           transaction.update(scope.enrollments.doc(former.partner), { pairId: null, partner: null });
-          notify(transaction, scope, former.partner, formerPair, 'pending', now);
+          if (notify) notifyPairing(transaction, organization, scope, former.partner, formerPair, 'pending', now);
         }
-        savePair(transaction, scope, pair, [first, second], a.group, admin, now);
+        savePair(transaction, organization, scope, pair, [first, second], a.group, admin, now, notify);
         return { assigned: true };
       });
     }),

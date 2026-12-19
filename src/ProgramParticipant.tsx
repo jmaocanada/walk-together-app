@@ -29,7 +29,8 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
   const focusRequest = useRef(0);
   const pageTitle = useRef<HTMLHeadingElement>(null);
   const historyReady = history && Boolean(schedule);
-  const pageRequest = selection?.destination === 'cycle' && (!selection.notice || selection.notice.kind === 'cycle-started')
+  const pageRequest = selection?.destination === 'cycle' && (!selection.notice ||
+    ['cycle-started', 'plan-started', 'first-pair-completed'].includes(selection.notice.kind))
     ? selection.request : undefined;
   useEffect(() => {
     if (pageRequest || (!selection && (historyReady || focusRequest.current > 0))) pageTitle.current?.focus();
@@ -132,6 +133,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
         <button className="secondary" type="button" onClick={() => open(scope, cycle.id)}>{plan.title[locale]}</button>
       </li>)}</ul> : <p>{t.historyEmpty}</p>}
     </section> : <>
+      {(current.length > 0 || schedule.streak > 0) && <p className="check-in-streak">{t.streak(schedule.streak ?? 0)}</p>}
       {error && <p role="alert">{p.unavailable}</p>}
       {joinError && <p role="alert">{t.joinFailed}</p>}
       {current.length > 0 && <div className="participant-home-grid">

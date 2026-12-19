@@ -103,7 +103,10 @@ module.exports = function programEndpoints(db, organization, requireAdmin, verif
         const current = (await transaction.get(ref)).data();
         if (current && current.status !== 'draft') throw new HttpsError('failed-precondition', 'program-locked');
         if ((current?.revision ?? 0) !== data.revision) throw new HttpsError('aborted', 'revision-conflict');
-        const stored = { ...program, status: publish ? 'published' : 'draft', revision: data.revision + 1 };
+        const stored = {
+          ...program, status: publish ? 'published' : 'draft', revision: data.revision + 1,
+          ...(publish && { publishedAt: Date.now() }),
+        };
         transaction.set(ref, stored);
         return stored;
       });

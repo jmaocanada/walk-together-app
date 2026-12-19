@@ -39,7 +39,7 @@ Run `npm.cmd run build` to check types and build the UI. While the emulators are
 
 ### Draft and publish Scripture schedules
 
-In **Administrator → Plan administration**, choose **Import 2027 Ephesians** to open a draft with the three plans and all 52 ordered references. The imported cycle dates are provisional. Confirm them with the ministry lead before using the schedule with participants.
+In **Administrator → Plan administration**, choose **Import 2027 Ephesians** to open a draft with the three plans and all 52 ordered references. A new import starts December 28, 2026, with Monday–Sunday cycles through December 26, 2027. If the season already exists, the import opens the saved schedule.
 
 For a new season, enter its dates and titles in both languages, then add a plan. Set its cadence and choose **Generate cycle dates**. Short intervals at the end are shown in the date preview. Select the default Bible book, then open **Paste passage list**. Use one line per cycle, separate multiple passages in a cycle with semicolons, or paste a single comma-separated list. For example, `1:3; 1:4` assigns two passages to the same cycle, while a new line moves to the next cycle. Preview the mapping before applying. Existing assignments stay in place unless you explicitly choose to replace them.
 
@@ -74,6 +74,8 @@ On the other device, look for the notification or open the same cycle. Confirm, 
 ### Message and confirm a check-in
 
 Each person checks off their own activities. Each checkmark shares that activity with the current partner, who can confirm it independently from the cycle or notification. Unchecking an activity clears its confirmation. The other activity confirmations still count.
+
+The participant overview shows consecutive cycles with all three activities confirmed. An open cycle can extend the streak when completed. An unfinished cycle breaks the streak once it ends. When both partners in a pair are the first to finish all three confirmations during a cycle, everyone enrolled in that plan receives one announcement without the pair’s names.
 
 Use **Private partner chat** for text messages. The sender can use **Delete for both** to remove their text from the conversation.
 

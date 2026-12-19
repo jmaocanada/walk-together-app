@@ -55,7 +55,7 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
       const program = catalog.find((item) => item.id === notice.programId);
       const plan = program?.plans.find((item) => item.id === notice.planId);
       const review = notice.kind === 'partner-check-in';
-      const cycleStarted = notice.kind === 'cycle-started';
+      const opensCycle = notice.kind === 'cycle-started' || notice.kind === 'plan-started' || notice.kind === 'first-pair-completed';
       let label: string;
       switch (notice.kind) {
         case 'paired': label = t.pairedNotice; break;
@@ -63,6 +63,8 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
         case 'partner-message': label = chat.notice; break;
         case 'partner-check-in': label = t.completedNotice; break;
         case 'cycle-started': label = t.cycleStartedNotice; break;
+        case 'plan-started': label = notice.partnerAssigned ? t.planStartedPaired : t.planStartedPending; break;
+        case 'first-pair-completed': label = t.firstPairCompleted; break;
         case 'partner-upload': return null;
         default: label = calls[notice.kind];
       }
@@ -72,7 +74,7 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
         {notice.cycleId && plan && <button type="button" className="secondary" disabled={busy && !notice.read} onClick={() => {
           onOpen(notice);
           if (!notice.read) void markRead(notice.id);
-        }}>{cycleStarted ? t.openCycle : review ? t.openReview : notice.kind === 'partner-message' ? chat.open : calls.open}</button>}
+        }}>{opensCycle ? t.openCycle : review ? t.openReview : notice.kind === 'partner-message' ? chat.open : calls.open}</button>}
         {!notice.read && <button type="button" className="secondary" disabled={busy} onClick={() => void markRead(notice.id)}>{t.markRead}</button>}
       </li>;
     })}</ul>

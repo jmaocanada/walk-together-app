@@ -49,6 +49,7 @@ export type PlanScope = { programId: string; planId: string };
 type CycleScope = PlanScope & { cycleId: string };
 export type ParticipantSchedule = {
   today: string;
+  streak: number;
   programs: Program[];
   plans: Array<PlanScope & { enrolled: boolean; active: boolean; open: boolean; visible: boolean }>;
 };
@@ -63,7 +64,12 @@ export type Participation = {
   call: CallPlan | null; churchTimeZone: string; callSchedulingOpen: boolean;
 };
 export type RosterEntry = { id: string; code: string; displayName: string | null; group: Group; pairId: string | null; partnerId: string | null };
-export type PairNotice = { id: string; kind: 'paired' | 'pending' | 'partner-message' | 'partner-upload' | 'partner-check-in' | 'cycle-started' | `call-${CallStatus}`; programId: string; planId: string; cycleId?: string; threadId?: string; createdAt: number; read: boolean };
+export type PairNotice = {
+  id: string;
+  kind: 'paired' | 'pending' | 'partner-message' | 'partner-upload' | 'partner-check-in' | 'cycle-started'
+    | 'plan-started' | 'first-pair-completed' | `call-${CallStatus}`;
+  programId: string; planId: string; cycleId?: string; threadId?: string; partnerAssigned?: boolean; createdAt: number; read: boolean;
+};
 export const joinPlan = httpsCallable<PlanScope, { joined: boolean }>(functions, 'joinPlan');
 export const getParticipation = httpsCallable<CycleScope, Participation>(functions, 'getParticipation');
 export const saveCycleCheckIn = httpsCallable<CycleScope & { activity?: Activity; checked?: boolean; prior: Activity[]; pairId: string | null }, CheckInRecord>(functions, 'saveCycleCheckIn');
