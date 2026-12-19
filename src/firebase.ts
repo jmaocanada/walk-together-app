@@ -62,16 +62,17 @@ export type Participation = {
   enrolled: boolean; archived: boolean; memberCode: string; pairId: string | null;
   own: CheckInRecord | null; partner: { displayName: string | null; checkIn: CheckInRecord } | null;
   call: CallPlan | null; churchTimeZone: string; callSchedulingOpen: boolean;
+  completedPairs?: number;
 };
 export type RosterEntry = { id: string; code: string; displayName: string | null; group: Group; pairId: string | null; partnerId: string | null };
 export type PairNotice = {
   id: string;
   kind: 'paired' | 'pending' | 'partner-message' | 'partner-upload' | 'partner-check-in' | 'cycle-started'
     | 'plan-started' | 'first-pair-completed' | `call-${CallStatus}`;
-  programId: string; planId: string; cycleId?: string; threadId?: string; partnerAssigned?: boolean; createdAt: number; read: boolean;
+  programId: string; planId: string; cycleId?: string; threadId?: string; partnerAssigned?: boolean; pairNames?: string[]; createdAt: number; read: boolean;
 };
 export const joinPlan = httpsCallable<PlanScope, { joined: boolean }>(functions, 'joinPlan');
-export const getParticipation = httpsCallable<CycleScope, Participation>(functions, 'getParticipation');
+export const getParticipation = httpsCallable<CycleScope & { includePairCount?: boolean }, Participation>(functions, 'getParticipation');
 export const saveCycleCheckIn = httpsCallable<CycleScope & { activity?: Activity; checked?: boolean; prior: Activity[]; pairId: string | null }, CheckInRecord>(functions, 'saveCycleCheckIn');
 export const acknowledgeCycle = httpsCallable<CycleScope & { pairId: string; activity: Activity }, { acknowledged: boolean }>(functions, 'acknowledgeCycle');
 export const updateCallPlan = httpsCallable<CycleScope & { pairId: string; action: CallAction; startsAt?: number; revision: number }, CallPlan>(functions, 'updateCallPlan');

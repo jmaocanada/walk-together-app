@@ -3,7 +3,7 @@ const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { churchDay } = require('./calendar.cjs');
 const { activeEnrollment, inbox, pairingScope } = require('./plan-pairing.cjs');
 
-async function broadcastPlanNotice(db, organization, scope, { kind, cycleId, createdAt }, cutoff) {
+async function broadcastPlanNotice(db, organization, scope, { kind, cycleId, createdAt, pairNames }, cutoff) {
   const today = churchDay(cutoff);
   const roster = await scope.enrollments.get();
   const prefix = { 'plan-started': 'plan-start', 'cycle-started': 'cycle-start', 'first-pair-completed': 'cycle-first' }[kind];
@@ -17,6 +17,7 @@ async function broadcastPlanNotice(db, organization, scope, { kind, cycleId, cre
       kind, programId: scope.programId, planId: scope.planId, createdAt, read: false,
       ...(cycleId && { cycleId }),
       ...(kind === 'plan-started' && { partnerAssigned: Boolean(person.pairId) }),
+      ...(pairNames?.length && { pairNames }),
     }).catch((error) => {
       if (error.code !== 6) throw error; // Firestore ALREADY_EXISTS.
     });
@@ -31,11 +32,11 @@ function firstPairNotice(db, organization, requireAppEnvironment) {
     retry: true,
   }, async (event) => {
     requireAppEnvironment();
-    const createdAt = event.data?.data()?.createdAt;
+    const { createdAt, pairNames } = event.data?.data() ?? {};
     if (!Number.isFinite(createdAt)) return;
     const { programId, planId, cycleId } = event.params;
     const scope = pairingScope(organization.collection('programs').doc(programId), planId);
-    await broadcastPlanNotice(db, organization, scope, { kind: 'first-pair-completed', cycleId, createdAt }, createdAt);
+    await broadcastPlanNotice(db, organization, scope, { kind: 'first-pair-completed', cycleId, createdAt, pairNames }, createdAt);
   });
 }
 

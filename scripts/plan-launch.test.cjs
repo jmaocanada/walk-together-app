@@ -48,7 +48,7 @@ test('launch preserves manual pairs, awards private streaks and announces one mi
   try {
     await program.set({ id: program.id, status: 'published', start: current.start, end: plan.end, plans: [current, plan] });
     await Promise.all(people.map((uid) => member(uid).set({
-      roles: ['participant'], profile: { group: uid === 'e' ? 'brothers' : 'sisters' },
+      roles: ['participant'], profile: { group: uid === 'e' ? 'brothers' : 'sisters', displayName: `Fixture ${uid}` },
     })));
     for (const uid of people) await endpoints.joinPlan.run({ uid, data: scope(plan.id) });
     for (const uid of people) assert.equal((await enrollment(plan.id, uid).get()).get('pairId'), null);
@@ -72,22 +72,27 @@ test('launch preserves manual pairs, awards private streaks and announces one mi
     }
 
     const done = { write: true, recite: true, pray: true };
-    const all = ['write', 'recite', 'pray'];
+    await Promise.all([
+      planRef(current.id).collection('pairs').doc('pair-0').set({ members: ['a', 'b'] }),
+      planRef(current.id).collection('pairs').doc('pair-1').set({ members: ['c', 'd'] }),
+    ]);
     for (const [index, uid] of people.entries()) {
       const ref = enrollment(current.id, uid);
       const pairId = index < 4 ? `pair-${Math.floor(index / 2)}` : null;
       await ref.set({ joinedAt: now - 4 * day, pairId, partner: pairId ? people[index ^ 1] : null });
       if (!pairId) continue;
-      await ref.collection('checkIns').doc('past-cycle').set({ pairId, done, confirmed: all });
-      await ref.collection('checkIns').doc('current-cycle').set({ pairId, done, confirmed: index % 2 ? all.slice(0, 2) : all });
+      await ref.collection('checkIns').doc('past-cycle').set({ pairId, done, confirmed: ['write'] });
+      await ref.collection('checkIns').doc('current-cycle').set({ pairId, done, confirmed: [index % 2 ? 'recite' : 'write'] });
     }
     assert.equal((await endpoints.participantHome.run({ uid: 'b' })).streak, 1);
     const complete = (uid, pairId) => endpoints.acknowledgeCycle.run({
-      uid, data: { ...scope(current.id), cycleId: 'current-cycle', pairId, activity: 'pray' },
+      uid, data: { ...scope(current.id), cycleId: 'current-cycle', pairId, activity: 'write' },
     });
     await Promise.all([complete('a', 'pair-0'), complete('c', 'pair-1')]);
     assert.equal((await endpoints.participantHome.run({ uid: 'b' })).streak, 2);
     assert.equal((await endpoints.participantHome.run({ uid: 'e' })).streak, 0);
+    const count = await endpoints.getParticipation.run({ uid: 'e', data: { ...scope(current.id), cycleId: 'current-cycle', includePairCount: true } });
+    assert.equal(count.completedPairs, 2);
     await enrollment(current.id, 'b').collection('checkIns').doc('past-cycle').delete();
     assert.equal((await endpoints.participantHome.run({ uid: 'b' })).streak, 1);
     const milestones = await planRef(current.id).collection('cycleMilestones').get();
@@ -99,7 +104,8 @@ test('launch preserves manual pairs, awards private streaks and announces one mi
     for (const uid of people) {
       const announcements = (await readNotices(uid)).filter(({ kind }) => kind === 'first-pair-completed');
       assert.equal(announcements.length, 1);
-      assert.deepEqual(Object.keys(announcements[0]).sort(), ['createdAt', 'cycleId', 'kind', 'planId', 'programId', 'read']);
+      assert.deepEqual(Object.keys(announcements[0]).sort(), ['createdAt', 'cycleId', 'kind', 'pairNames', 'planId', 'programId', 'read']);
+      assert(['Fixture a,Fixture b', 'Fixture c,Fixture d'].includes(announcements[0].pairNames.join(',')));
     }
   } finally {
     await db.recursiveDelete(church);

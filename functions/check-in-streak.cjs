@@ -1,5 +1,5 @@
 const { churchDay } = require('./calendar.cjs');
-const { activities, confirmedActivities } = require('./check-ins.cjs');
+const { pairedCompletions } = require('./check-ins.cjs');
 
 async function checkInStreak(db, plans, enrollments, today) {
   const seasons = new Map();
@@ -27,9 +27,19 @@ async function checkInStreak(db, plans, enrollments, today) {
     const batch = cycles.slice(start, start + 8);
     const refs = batch.flatMap((cycle) => cycle.ref ? [cycle.ref] : []);
     const records = refs.length ? await db.getAll(...refs) : [];
-    const byPath = new Map(records.map((record) => [record.ref.path, record.data()]));
+    const plans = new Map();
+    for (const record of records) {
+      const enrollments = record.ref.parent.parent.parent;
+      const group = plans.get(enrollments.path) ?? { enrollments, entries: [] };
+      group.entries.push({ ref: record.ref, record: record.data() });
+      plans.set(enrollments.path, group);
+    }
+    const completed = new Set();
+    for (const { enrollments, entries } of plans.values()) {
+      for (const path of await pairedCompletions(db, enrollments, entries)) completed.add(path);
+    }
     for (const cycle of batch) {
-      const complete = cycle.ref && confirmedActivities(byPath.get(cycle.ref.path)).length === activities.length;
+      const complete = cycle.ref && completed.has(cycle.ref.path);
       if (complete) streak++;
       else if (cycle.end < today) return streak;
     }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CurrentCycleCard, type CycleDestination } from './CurrentCycleCard';
 import { joinPlan, participantHome, type PairNotice, type ParticipantSchedule, type PlanScope, type ScriptureEdition } from './firebase';
 import type { Activity } from './messages';
@@ -21,6 +21,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
   const [schedule, setSchedule] = useState<ParticipantSchedule>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const refresh = useCallback(() => setAttempt((count) => count + 1), []);
   const [selection, setSelection] = useState<Selection>();
   const [edition, setEdition] = useState<ScriptureEdition | ''>();
   const [joining, setJoining] = useState<string>();
@@ -49,7 +50,15 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
     }
     void load();
     const timer = window.setInterval(load, 30000);
-    return () => { active = false; window.clearInterval(timer); };
+    function resume() {
+      if (document.visibilityState === 'visible') void load();
+    }
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+    };
   }, [attempt]);
 
   function open(scope: PlanScope, cycleId: string, destination: CycleDestination = 'cycle', notice?: PairNotice) {
@@ -69,7 +78,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
     } catch {
       setJoinError(true);
     } finally {
-      setAttempt((count) => count + 1);
+      refresh();
       setJoining(undefined);
     }
   }
@@ -103,7 +112,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
       ? (current.length === 1 ? t.current : t.currentPlural) : upcoming.length ? t.upcoming : available.length ? t.available : t.welcome}</h1>}
     {selection && selected && assignment ? <>
       <div className="card account-panel participant-cycle-nav">
-        <button className="secondary" type="button" onClick={() => setSelection(undefined)}>{history ? t.history : t.home}</button>
+        <button className="secondary" type="button" onClick={() => { setSelection(undefined); refresh(); }}>{history ? t.history : t.home}</button>
         <div><small>{selected.program.title[locale]}</small><h1 ref={pageTitle} tabIndex={-1}>{selected.plan.title[locale]}</h1></div>
         <label>{p.cycle}<select value={assignment.id} onChange={(event) => open(selected.scope, event.target.value)}>
           {selected.plan.cycles.filter((cycle) => cycle.start <= today || cycle.id === assignment.id).map((cycle) => (
@@ -133,7 +142,10 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
         <button className="secondary" type="button" onClick={() => open(scope, cycle.id)}>{plan.title[locale]}</button>
       </li>)}</ul> : <p>{t.historyEmpty}</p>}
     </section> : <>
-      {(current.length > 0 || schedule.streak > 0) && <p className="check-in-streak">{t.streak(schedule.streak ?? 0)}</p>}
+      {Number.isFinite(schedule.streak) && (current.length > 0 || schedule.streak > 0) && <div className="streak-summary">
+        <p className="check-in-streak" role="status">{t.streak(schedule.streak)}</p>
+        {schedule.streak === 0 && <small>{t.streakHelp}</small>}
+      </div>}
       {error && <p role="alert">{p.unavailable}</p>}
       {joinError && <p role="alert">{t.joinFailed}</p>}
       {current.length > 0 && <div className="participant-home-grid">
@@ -141,6 +153,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
           const cycle = plan.cycles.find((item) => item.start <= today && today <= item.end);
           return cycle ? <CurrentCycleCard key={`${planKey(scope)}:${cycle.id}`} program={program} plan={plan} cycle={cycle} locale={locale}
             prior={earlierCheckIn(`${planKey(scope)}:${cycle.id}`)}
+            onCompletionChange={refresh}
             onOpen={(destination) => open(scope, cycle.id, destination)} />
             : <article key={planKey(scope)} className="card account-panel home-plan"><h2>{plan.title[locale]}</h2><p>{t.noCycle}</p></article>;
         })}

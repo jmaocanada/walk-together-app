@@ -2,9 +2,9 @@
 
 **Terms of Use and Privacy Notice | 使用条款与隐私说明**
 
-Pilot version 1.2 applies when accepted. The church or ministry that issued your invitation operates the pilot. Its ministry coordinator is your first contact for privacy and account requests.
+Pilot version 1.3 applies when accepted. The church or ministry that issued your invitation operates the pilot. Its ministry coordinator is your first contact for privacy and account requests.
 
-试用版 1.2 自您接受之日起适用。发出邀请的教会或事工负责运营试用项目。有关隐私及账号的请求，请先联系该事工的协调同工。
+试用版 1.3 自您接受之日起适用。发出邀请的教会或事工负责运营试用项目。有关隐私及账号的请求，请先联系该事工的协调同工。
 
 ## English
 
@@ -25,6 +25,8 @@ Use private partner chat to coordinate your plan or arrange a call. Keep prayer 
 ### 4. Who can see your information
 
 You can see your own check-ins. Your assigned partner can see your display name, shared check-in progress, and any messages and call proposals you share with them. Your profile email and phone number are private in the partner view. Designated coordinators can see the names, enrolment, pairings, and completion information needed to run the plan. A coordinator role does not give access to private partner messages. Authorized technical maintainers may access information as needed to operate the service, resolve an incident, or respond to a privacy request. We disclose information when legally required, and do not sell it or use it for advertising.
+
+When you and your partner are the first pair to complete a cycle, participants enrolled in that plan can see your display names in their in-app encouragement notice.
 
 ### 5. Service providers
 
@@ -61,6 +63,8 @@ Contact the ministry coordinator who gave you your invitation to ask about priva
 ### 4. 谁可以查看您的信息
 
 您可以查看自己的打卡记录。配对祷伴可以查看您的显示名称、您已分享的打卡进度，以及您向对方分享的消息及通话提议。祷伴页面不会显示您的邮箱或电话号码。指定协调同工可以查看组织计划所需的姓名、报名、配对和完成情况。协调同工的角色权限不包括祷伴的私人消息。获授权的技术维护人员可在运行服务、处理事件或回应隐私请求确有需要时访问相关信息。我们会在法律要求时披露相关信息，并且不会出售信息或将其用于广告。
+
+如果您和祷伴是第一对完成某个周期的祷伴，已加入同一计划的参与者可在应用内的鼓励通知中看到你们的显示名称。
 
 ### 5. 服务提供商
 

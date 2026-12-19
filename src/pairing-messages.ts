@@ -24,7 +24,11 @@ export const pairingMessages = {
     cycleStartedNotice: 'A new cycle has started.', openCycle: 'View cycle',
     planStartedPaired: 'Your plan has started and your prayer partner is ready.',
     planStartedPending: 'Your plan has started. You’re waiting for a prayer partner.',
-    firstPairCompleted: 'The first pair has completed this cycle. Keep going!',
+    firstPairCompleted: (names: string[]) => names.length === 2
+      ? `${names[0]} and ${names[1]} were the first pair to complete this cycle. Keep going!`
+      : names.length === 1
+        ? `${names[0]} and their prayer partner were the first pair to complete this cycle. Keep going!`
+        : 'The first pair has completed this cycle. Keep going!',
     markRead: 'Mark as read', unread: (count: number) => `${count} unread`,
     workspace: 'Prayer partner management', choose: 'Choose a participant', first: 'First participant', second: 'Second participant',
     review: 'Review pairing', assign: 'Confirm pairing', cancel: 'Cancel', choosePair: 'Choose two participants in the same pairing group.',
@@ -59,7 +63,11 @@ export const pairingMessages = {
     cycleStartedNotice: '新打卡周期已开始。', openCycle: '查看周期',
     planStartedPaired: '你的计划已开始，祷伴也已安排。',
     planStartedPending: '你的计划已开始，正在等候安排祷伴。',
-    firstPairCompleted: '第一对祷伴已完成本周期。继续加油！',
+    firstPairCompleted: (names: string[]) => names.length === 2
+      ? `${names[0]}和${names[1]}是第一对完成本周期的祷伴。继续加油！`
+      : names.length === 1
+        ? `${names[0]}和祷伴是第一对完成本周期的祷伴。继续加油！`
+        : '第一对祷伴已完成本周期。继续加油！',
     markRead: '标为已读', unread: (count: number) => `${count} 条未读`,
     workspace: '祷伴管理', choose: '选择参与者', first: '第一位参与者', second: '第二位参与者',
     review: '核对配对', assign: '确认配对', cancel: '取消', choosePair: '请选择同一配对类别的两位参与者。',
