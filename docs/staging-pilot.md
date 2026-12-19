@@ -93,7 +93,7 @@ Using two paired test accounts, enable alerts on the receiving phone, then backg
 
 The `notifyCycleStarts` job runs daily at 4 a.m. in `America/Toronto`. For a starting plan it keeps advance manual assignments and pairs participants who still need a partner in the same pairing group. Each enrolled participant gets one plan-start notice with their pairing status. On later cycle start dates, each active participant gets a cycle-start notice. Participants who enabled device notifications also receive a push alert. When the notice has a cycle, the inbox item opens it.
 
-The first time both partners finish all three confirmations during a cycle, `notifyFirstCompletedPair` sends one plan-wide encouragement notice. It omits the pair’s names.
+The first time both partners have the same activity confirmed during a cycle, `notifyFirstCompletedPair` sends one plan-wide encouragement notice. The signed-in inbox shows both display names when available. Device alerts announce the milestone.
 
 With the local emulators running, run `node --test scripts/cycle-reminders.test.cjs scripts/plan-launch.test.cjs` to check date selection, pairing, recipient eligibility, streaks, and retry behavior. After an approved Functions and Hosting deployment, verify the daily job in Cloud Scheduler. Use an enrolled account with push enabled and a cycle starting on the test date to check both the device alert and inbox.
 

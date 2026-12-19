@@ -9,7 +9,9 @@ export const participantMessages = {
     sharePrevious: 'Review my saved check-in to share',
     refreshing: 'Loading cycle status…', joinFailed: 'Could not join this plan. It may no longer be open.',
     scripture: 'Scripture for this cycle',
-    streak: (count: number) => count === 1 ? '1 cycle completed in a row' : `${count.toLocaleString('en')} cycles completed in a row`,
+    streak: (count: number) => count === 1 ? 'Current streak · 1 cycle' : `Current streak · ${count.toLocaleString('en')} cycles`,
+    streakHelp: 'A cycle counts when both partners have the same activity confirmed.',
+    completedPairs: (count: number) => count === 1 ? '1 pair completed this cycle' : `${count.toLocaleString('en')} pairs completed this cycle`,
   },
   'zh-CN': {
     current: '当前打卡周期', currentPlural: '当前打卡周期', available: '现在可加入的计划',
@@ -21,6 +23,8 @@ export const participantMessages = {
     sharePrevious: '查看并分享我已保存的打卡',
     refreshing: '正在加载打卡进度…', joinFailed: '无法加入此计划，计划可能已停止开放。',
     scripture: '本周期经文',
-    streak: (count: number) => `已连续完成 ${count.toLocaleString('zh-CN')} 个周期`,
+    streak: (count: number) => `当前连续完成 · ${count.toLocaleString('zh-CN')} 个周期`,
+    streakHelp: '双方各自完成同一项活动并互相确认后，该周期才计入。',
+    completedPairs: (count: number) => `本周期已有 ${count.toLocaleString('zh-CN')} 对祷伴完成打卡`,
   },
 };

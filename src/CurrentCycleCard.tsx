@@ -10,8 +10,9 @@ import type { Locale } from './plan';
 
 export type CycleDestination = 'cycle' | 'own' | 'review';
 
-export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }: {
-  program: Program; plan: ProgramPlan; cycle: Cycle; locale: Locale; prior: Activity[]; onOpen: (destination: CycleDestination) => void;
+export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen, onCompletionChange }: {
+  program: Program; plan: ProgramPlan; cycle: Cycle; locale: Locale; prior: Activity[];
+  onOpen: (destination: CycleDestination) => void; onCompletionChange: () => void;
 }) {
   const t = participantMessages[locale];
   const p = pairingMessages[locale];
@@ -20,6 +21,7 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
   const [pending, setPending] = useState<{ activity: Activity; checked: boolean }>();
   const [saveFailed, setSaveFailed] = useState(false);
   const mutation = useRef({ busy: false, revision: 0 });
+  const previousCompletion = useRef(false);
   const { id: programId } = program;
   const { id: planId } = plan;
   const { id: cycleId } = cycle;
@@ -31,7 +33,7 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
       const revision = mutation.current.revision;
       loading = true;
       try {
-        const { data } = await getParticipation({ programId, planId, cycleId });
+        const { data } = await getParticipation({ programId, planId, cycleId, includePairCount: true });
         if (active && revision === mutation.current.revision) { setState(data); setFailed(false); }
       } catch {
         if (active && revision === mutation.current.revision) setFailed(true);
@@ -47,6 +49,12 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
   const visibleDone = pending ? activities.filter((item) => item === pending.activity ? pending.checked : done.includes(item)) : done;
   const partner = state?.partner?.checkIn;
   const ownConfirmed = own?.confirmed ?? [];
+  const complete = ownConfirmed.some((activity) => partner?.confirmed.includes(activity));
+  useEffect(() => {
+    if (previousCompletion.current === complete) return;
+    previousCompletion.current = complete;
+    onCompletionChange();
+  }, [complete, onCompletionChange]);
   const pendingReview = partner?.done.filter((activity) => !partner.confirmed.includes(activity)).length ?? 0;
   const needsReview = !state?.archived && pendingReview > 0;
   const needsShare = Boolean(state?.partner && !state.archived && done.length && !own?.shared);
@@ -64,7 +72,7 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
       let current = state;
       const { data } = await save(current.pairId).catch(async (error: unknown) => {
         if ((error as { message?: string })?.message !== 'pairing-changed') throw error;
-        current = (await getParticipation(scope)).data;
+        current = (await getParticipation({ ...scope, includePairCount: true })).data;
         setState(current);
         return save(current.pairId);
       });
@@ -83,6 +91,7 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen }
       <h2>{plan.title[locale]}</h2>
       <p>{cycleDates(locale, cycle.start, cycle.end)}</p>
     </div>
+    {state?.completedPairs !== undefined && <p className="cycle-pair-count" role="status">{t.completedPairs(state.completedPairs)}</p>}
     {failed ? <p role="alert">{programMessages[locale].unavailable}</p> : state ? <>
       {partner && <section className="partner-progress" data-ready={needsReview} aria-label={p.theirCheckIn}>
         <h3>{p.theirCheckIn}</h3>

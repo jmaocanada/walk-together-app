@@ -2,7 +2,7 @@ const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { FieldPath } = require('firebase-admin/firestore');
 const { churchDay, churchTimeZone } = require('./calendar.cjs');
 
-const { activities, confirmedActivities } = require('./check-ins.cjs');
+const { activities, confirmedActivities, pairedCompletions } = require('./check-ins.cjs');
 const pageSize = 50;
 
 function enrollmentDates({ joinedAt, withdrawnAt }) {
@@ -16,10 +16,10 @@ function isEligible(cycle, { joined, withdrew }) {
   return joined <= cycle.end && (!withdrew || withdrew >= cycle.start);
 }
 
-function progress(record) {
+function progress(record, complete) {
   const done = activities.filter((activity) => record?.done?.[activity] === true);
   const confirmed = confirmedActivities(record);
-  return { done, confirmed, complete: confirmed.length === activities.length };
+  return { done, confirmed, complete };
 }
 
 function participantIdentity(enrollment) {
@@ -47,7 +47,7 @@ function enrollmentStats(ids, pairedIds) {
   return { enrolled: ids.size, paired: pairedIds.size, pending: ids.size - pairedIds.size };
 }
 
-function summarizePlan(plan, enrollments, today) {
+function summarizePlan(plan, enrollments, today, completed) {
   const eligibleCycles = plan.cycles.filter((cycle) => cycle.start <= today);
   const countsByCycle = new Map(eligibleCycles.map((cycle) => [cycle.id, { ...counts(), paired: 0, pending: 0, checkedIn: 0 }]));
   const currentIds = new Set();
@@ -66,7 +66,7 @@ function summarizePlan(plan, enrollments, today) {
     for (const cycle of eligibleCycles) {
       if (!isEligible(cycle, dates)) continue;
       const total = countsByCycle.get(cycle.id);
-      const { done, confirmed, complete } = progress(records.get(cycle.id));
+      const { done, confirmed, complete } = progress(records.get(cycle.id), completed.has(enrollment.ref.collection('checkIns').doc(cycle.id).path));
       total.eligible++;
       if (pairId) total.paired++;
       else total.pending++;
@@ -115,11 +115,18 @@ module.exports = function reportEndpoints(db, organization, requireAdmin) {
     return Promise.all(people.map(async (person, index) => {
       const checks = includeRecords ? await transaction.get(person.ref.collection('checkIns')) : null;
       return {
-        ...person.data(), id: person.id,
+        ...person.data(), id: person.id, ref: person.ref,
         displayName: members[index].data()?.profile?.displayName ?? null,
         records: new Map(checks?.docs.map((doc) => [doc.id, doc.data()])),
       };
     }));
+  }
+
+  function completionPaths(transaction, roster, enrollments) {
+    const entries = enrollments.flatMap(({ ref, records }) => [...records].map(([cycleId, record]) => ({
+      ref: ref.collection('checkIns').doc(cycleId), record,
+    })));
+    return pairedCompletions(transaction, roster, entries);
   }
 
   return {
@@ -133,12 +140,14 @@ module.exports = function reportEndpoints(db, organization, requireAdmin) {
         const paired = new Set();
         const plans = [];
         for (const plan of program.plans) {
-          const roster = await transaction.get(rosterFor(ref, plan.id));
+          const rosterRef = rosterFor(ref, plan.id);
+          const roster = await transaction.get(rosterRef);
           const enrollments = [];
           for (let offset = 0; offset < roster.size; offset += pageSize) {
             enrollments.push(...await readEnrollments(transaction, roster.docs.slice(offset, offset + pageSize), plan.start <= today));
           }
-          const summary = summarizePlan(plan, enrollments, today);
+          const completed = await completionPaths(transaction, rosterRef, enrollments);
+          const summary = summarizePlan(plan, enrollments, today, completed);
           summary.currentIds.forEach((uid) => current.add(uid));
           summary.pairedIds.forEach((uid) => paired.add(uid));
           plans.push(summary.plan);
@@ -160,16 +169,18 @@ module.exports = function reportEndpoints(db, organization, requireAdmin) {
         if (!plan) throw new HttpsError('not-found', 'invalid-selection');
         const cycles = plan.cycles.filter(({ start }) => start <= today);
         if (!cycles.length) return { rows: [], nextCursor: null };
-        const roster = rosterFor(ref, plan.id).orderBy(FieldPath.documentId()).limit(pageSize + 1);
-        const { docs } = await transaction.get(cursor ? roster.startAfter(cursor) : roster);
+        const roster = rosterFor(ref, plan.id);
+        const query = roster.orderBy(FieldPath.documentId()).limit(pageSize + 1);
+        const { docs } = await transaction.get(cursor ? query.startAfter(cursor) : query);
         const page = docs.slice(0, pageSize);
         const enrollments = await readEnrollments(transaction, page, true);
+        const completed = await completionPaths(transaction, roster, enrollments);
         const rows = enrollments.flatMap((enrollment) => {
           const dates = enrollmentDates(enrollment);
           if (!dates.joined || dates.joined > today) return [];
           return cycles.flatMap((cycle, index) => isEligible(cycle, dates) ? [{
             ...participantIdentity(enrollment), cycleNumber: index + 1, start: cycle.start, end: cycle.end,
-            ...progress(enrollment.records.get(cycle.id)),
+            ...progress(enrollment.records.get(cycle.id), completed.has(enrollment.ref.collection('checkIns').doc(cycle.id).path)),
           }] : []);
         });
         return { rows, nextCursor: docs.length > pageSize ? page.at(-1).id : null };

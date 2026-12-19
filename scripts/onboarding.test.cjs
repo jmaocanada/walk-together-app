@@ -224,7 +224,9 @@ async function checkReports(admin, participant, outsider) {
     enrollment('alpha', reportMember.id, { joinedAt: timestamp(-9), pairId: 'pair-one' }, { early: allDone, current: { write: true }, upcoming: allDone },
       { early: { acknowledged: true }, current: { confirmed: ['write'] }, upcoming: { confirmed: ['write', 'recite', 'pray'] } });
     enrollment('alpha', 'fixture-b', { joinedAt: timestamp(0), pairId: null }, { early: allDone, current: allDone });
-    enrollment('alpha', 'fixture-c', { joinedAt: timestamp(-9), withdrawnAt: timestamp(-3), pairId: null }, { early: { write: true, pray: true }, current: allDone });
+    batch.set(ref.collection('participation').doc('alpha').collection('pairs').doc('pair-one'), { members: [reportMember.id, 'fixture-c'] });
+    enrollment('alpha', 'fixture-c', { joinedAt: timestamp(-9), withdrawnAt: timestamp(-3), pairId: 'pair-one' }, { early: { write: true, pray: true }, current: allDone },
+      { early: { confirmed: ['write'] } });
     enrollment('beta', reportMember.id, { joinedAt: timestamp(-2), pairId: null }, { current: { recite: true } });
     await batch.commit();
 
@@ -232,11 +234,11 @@ async function checkReports(admin, participant, outsider) {
     const report = (await call('completionReport', { programId }, admin.token)).result;
     assert.equal(report?.today, today);
     assert.deepEqual(report.enrollment, { enrolled: 2, paired: 1, pending: 1 });
-    assert.deepEqual(report.completion, { eligible: 5, complete: 1, write: 4, recite: 3, pray: 3,
-      confirmed: { write: 2, recite: 1, pray: 1 } });
-    assert.deepEqual(report.plans[0].cycles.map(({ eligible, complete, upcoming }) => [eligible, complete, upcoming]), [[2, 1, false], [2, 0, false], [0, 0, true]]);
+    assert.deepEqual(report.completion, { eligible: 5, complete: 2, write: 4, recite: 3, pray: 3,
+      confirmed: { write: 3, recite: 1, pray: 1 } });
+    assert.deepEqual(report.plans[0].cycles.map(({ eligible, complete, upcoming }) => [eligible, complete, upcoming]), [[2, 2, false], [2, 0, false], [0, 0, true]]);
     assert.deepEqual(report.plans[0].cycles[1].confirmed, { write: 1, recite: 0, pray: 0 });
-    assert.deepEqual(report.plans[0].completion.confirmed, { write: 2, recite: 1, pray: 1 });
+    assert.deepEqual(report.plans[0].completion.confirmed, { write: 3, recite: 1, pray: 1 });
     assert.equal(report.plans[2].cycles[0].eligible, 0);
     assert.deepEqual(report.plans[0].cycles.map(({ checkedIn }) => checkedIn), [2, 2, 0]);
     assert.deepEqual(report.plans[0].participants.find(({ displayName }) => displayName === '陈，"示例"'), {

@@ -3,9 +3,10 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { nextCall, callView } = require('./call-scheduling.cjs');
 const { churchDay, churchTimeZone } = require('./calendar.cjs');
-const { activities, confirmedActivities } = require('./check-ins.cjs');
+const { activities, confirmedActivities, sameActivityConfirmed } = require('./check-ins.cjs');
 const { activeEnrollment, pairingOpen, pairingScope, pairingLock, inbox: participantInbox, notifyPairing, savePair, drawPartner } = require('./plan-pairing.cjs');
 const { checkInStreak } = require('./check-in-streak.cjs');
+const { countPairs, completedPairCount } = require('./completed-pair-count.cjs');
 
 const memberCode = (uid) => uid.slice(-8).toUpperCase();
 
@@ -132,7 +133,8 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
       const { uid } = await participant(request);
       const scope = scopeFor(request.data);
       const enrollment = scope.enrollments.doc(uid);
-      return db.runTransaction(async (transaction) => {
+      const today = churchDay(Date.now());
+      const { currentCycle, ...result } = await db.runTransaction(async (transaction) => {
         const { program, plan } = await readPlan(transaction, scope);
         const cycle = cycleFrom(plan, request.data.cycleId);
         const [member, own] = await transaction.getAll(enrollment, enrollment.collection('checkIns').doc(cycle.id));
@@ -157,9 +159,14 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
           enrolled: member.exists, memberCode: memberCode(uid), archived: program.status === 'archived', pairId: pairId ?? null,
           own: own.exists ? checkInSummary(own.data(), pairId) : null,
           partner: partnerView, call: schedule, churchTimeZone,
-          callSchedulingOpen: program.status === 'published' && churchDay(Date.now()) <= cycle.end,
+          callSchedulingOpen: program.status === 'published' && today <= cycle.end,
+          currentCycle: activeEnrollment(current, today) && program.status === 'published' && cycle.start <= today && today <= cycle.end,
         };
       }, { readOnly: true });
+      if (request.data.includePairCount === true && result.enrolled && currentCycle) {
+        return { ...result, completedPairs: await completedPairCount(db, scope, request.data.cycleId, today) };
+      }
+      return result;
     }),
     updateCallPlan: onCall(async (request) => {
       const { uid } = await participant(request);
@@ -254,11 +261,22 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         const next = [...confirmed, activity];
         const now = Date.now();
         const today = churchDay(now);
-        if (next.length === activities.length && cycle.start <= today && today <= cycle.end) {
+        if (cycle.start <= today && today <= cycle.end) {
           const milestone = scope.scope.collection('cycleMilestones').doc(cycle.id);
           const [own, first] = await transaction.getAll(enrollment.collection('checkIns').doc(cycle.id), milestone);
-          if (!first.exists && own.data()?.pairId === current.pairId && confirmedActivities(own.data()).length === activities.length) {
-            transaction.create(milestone, { createdAt: now });
+          if (!first.exists && !sameActivityConfirmed(own.data(), record)
+            && sameActivityConfirmed(own.data(), { ...record, confirmed: next })) {
+            if (await countPairs(transaction, scope, cycle.id)) {
+              // An existing record already meets the completion rule.
+              transaction.create(milestone, { previouslyCompleted: true });
+            } else {
+              const people = await transaction.getAll(memberRef(uid), memberRef(current.partner));
+              const pairNames = people.flatMap((person) => {
+                const name = person.data()?.profile?.displayName;
+                return typeof name === 'string' && name.trim() ? [name.trim()] : [];
+              });
+              transaction.create(milestone, { createdAt: now, pairNames });
+            }
           }
         }
         transaction.update(ref, { confirmed: next, acknowledged: FieldValue.delete() });

@@ -64,7 +64,7 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
         case 'partner-check-in': label = t.completedNotice; break;
         case 'cycle-started': label = t.cycleStartedNotice; break;
         case 'plan-started': label = notice.partnerAssigned ? t.planStartedPaired : t.planStartedPending; break;
-        case 'first-pair-completed': label = t.firstPairCompleted; break;
+        case 'first-pair-completed': label = t.firstPairCompleted(notice.pairNames ?? []); break;
         case 'partner-upload': return null;
         default: label = calls[notice.kind];
       }
