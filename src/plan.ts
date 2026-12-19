@@ -20,24 +20,24 @@ export const season: { title: Localized; plans: Plan[] } = {
   plans: [
     {
       id: 'ephesians-2027-1',
-      dates: ['2027-01-01', '2027-04-30'],
+      dates: ['2026-12-28', '2027-04-25'],
       theme: { en: 'New life in Christ', 'zh-CN': '在基督里得新生命' },
       pairing: 'paired',
-      assignments: [{ id: 'ephesians-2027-1-sample', dates: ['2027-01-03', '2027-01-09'], references: ['1:3'] }],
+      assignments: [{ id: 'ephesians-2027-1-sample', dates: ['2026-12-28', '2027-01-03'], references: ['1:3'] }],
     },
     {
       id: 'ephesians-2027-2',
-      dates: ['2027-05-01', '2027-08-31'],
+      dates: ['2027-04-26', '2027-08-29'],
       theme: { en: 'Building up the body of Christ in love', 'zh-CN': '在爱中建立基督的身体' },
       pairing: 'pending',
-      assignments: [{ id: 'ephesians-2027-2-sample', dates: ['2027-05-02', '2027-05-08'], references: ['3:17'] }],
+      assignments: [{ id: 'ephesians-2027-2-sample', dates: ['2027-04-26', '2027-05-02'], references: ['3:12'] }],
     },
     {
       id: 'ephesians-2027-3',
-      dates: ['2027-09-01', '2027-12-31'],
+      dates: ['2027-08-30', '2027-12-26'],
       theme: { en: 'Living out the gospel in daily life', 'zh-CN': '在日常生活中活出福音' },
       pairing: 'paired',
-      assignments: [{ id: 'ephesians-2027-3-sample', dates: ['2027-09-05', '2027-09-11'], references: ['5:2'] }],
+      assignments: [{ id: 'ephesians-2027-3-sample', dates: ['2027-08-30', '2027-09-05'], references: ['5:1'] }],
     },
   ],
 };

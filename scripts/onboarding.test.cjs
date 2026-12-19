@@ -323,6 +323,7 @@ async function checkParticipation(admin, adminOnly) {
   const notices = async (person) => (await call('pairInbox', {}, person.token)).result.filter((item) => item.programId === programId);
   try {
     assert.equal((await call('saveProgram', program, admin.token)).result?.status, 'published');
+    await ref.collection('participation').doc(planId).set({ launchAnnouncedAt: Date.now() });
     const home = async (person) => (await call('participantHome', {}, person.token)).result?.plans.filter((item) => item.programId === programId);
     const visible = await home(a);
     assert.deepEqual(visible.map(({ enrolled, active, open }) => [enrolled, active, open]),

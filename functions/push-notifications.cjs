@@ -5,14 +5,22 @@ const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { warn } = require('firebase-functions/logger');
 const { churchDay } = require('./calendar.cjs');
+const { activeEnrollment } = require('./plan-pairing.cjs');
 
 const subjects = {
   'partner-check-in': { en: 'Check-in update', 'zh-CN': '打卡更新' },
   'partner-message': { en: 'New private message', 'zh-CN': '新的私聊消息' },
   'call-proposed': { en: 'Call time proposed', 'zh-CN': '有新的通话时间提议' },
   'cycle-started': { en: 'A new cycle has started', 'zh-CN': '新打卡周期已开始' },
+  'plan-started': { en: 'Your plan has started', 'zh-CN': '你的计划已开始' },
+  'first-pair-completed': { en: 'The first pair has completed this cycle', 'zh-CN': '第一对祷伴已完成本周期' },
 };
 const bodies = { en: 'Open Walk Together to see the update.', 'zh-CN': '打开「在主里同行」查看更新。' };
+const planStartBodies = {
+  paired: { en: 'Your prayer partner is ready. Open Walk Together to get started.', 'zh-CN': '你的祷伴已安排。请打开「在主里同行」开始。' },
+  pending: { en: 'You can start checking in while you wait for a prayer partner.', 'zh-CN': '等待安排祷伴时，你可以先完成自己的打卡。' },
+};
+const planNotices = new Set(['cycle-started', 'plan-started', 'first-pair-completed']);
 const invalidTokens = new Set(['messaging/invalid-registration-token', 'messaging/registration-token-not-registered']);
 const lifetimeSeconds = 900;
 
@@ -52,25 +60,25 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
     ...(enabled && { pushPartnerUpdate: onDocumentWritten(`${organization.path}/inboxes/{uid}/items/{noticeId}`, async (event) => {
       const notice = event.data?.after.data();
       const previous = event.data?.before.data();
-      const cycleStarted = notice?.kind === 'cycle-started';
-      if (!notice || notice.read || (!cycleStarted && !notice.threadId) || !Object.hasOwn(subjects, notice.kind)
+      const planNotice = planNotices.has(notice?.kind);
+      if (!notice || notice.read || (!planNotice && !notice.threadId) || !Object.hasOwn(subjects, notice.kind)
         || previous?.createdAt === notice.createdAt || notice.createdAt < Date.now() - lifetimeSeconds * 1000) return;
       const { uid, noticeId } = event.params;
       const enrollment = await organization.collection('programs').doc(notice.programId)
         .collection('participation').doc(notice.planId).collection('enrollments').doc(uid).get();
-      if (cycleStarted) {
-        const withdrawnAt = enrollment.data()?.withdrawnAt;
-        if (!enrollment.exists || (Number.isFinite(withdrawnAt) && churchDay(withdrawnAt) <= churchDay(Date.now()))) return;
+      if (planNotice) {
+        if (!activeEnrollment(enrollment.data(), churchDay(Date.now()))) return;
       } else if (enrollment.data()?.pairId !== notice.threadId) return;
 
       const targets = await devices.where('uid', '==', uid).limit(20).get();
       await Promise.all(targets.docs.map(async (target) => {
         const { token, locale } = target.data();
+        const body = notice.kind === 'plan-started' ? planStartBodies[notice.partnerAssigned ? 'paired' : 'pending'][locale] : bodies[locale];
         try {
           await getMessaging().send({
             token,
             data: {
-              app: 'walk-together', title: subjects[notice.kind][locale], body: bodies[locale],
+              app: 'walk-together', title: subjects[notice.kind][locale], body,
               tag: `walk-together-${noticeId}`,
             },
             webpush: { headers: { TTL: String(lifetimeSeconds) } },

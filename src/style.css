@@ -113,6 +113,7 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .home-plan { display: grid; gap: .65rem; justify-items: start; align-content: start; width: 100%; max-width: none; }
 .home-plan h2 { font-size: clamp(1.22rem, 3.5vw, 1.55rem); margin-block: .18rem; }
 .home-plan .tasks { width: 100%; margin: 0; }
+.check-in-streak { width: fit-content; margin-block: 0 .75rem; padding: .35rem .75rem; border-radius: 1rem; background: #e2ebdf; font-weight: 650; }
 .home-plan > div:first-child p { color: var(--muted); }
 .participant-title + .home-plan { margin-bottom: 1rem; }
 .home-plan > :is(.own-check-in, .partner-progress) { justify-self: stretch; margin-block: 0; }
