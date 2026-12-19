@@ -84,10 +84,20 @@ export const readPartnerMedia = httpsCallable<ThreadScope & { id: string }, { ba
 export const deletePartnerMessage = httpsCallable<ThreadScope & { id: string }, { removed: boolean }>(functions, 'deletePartnerMessage');
 export type EnrollmentTotals = { enrolled: number; paired: number; pending: number };
 export type CompletionTotals = Record<Activity | 'eligible' | 'complete', number> & { confirmed: Record<Activity, number> };
-export type ReportCycle = CompletionTotals & { id: string; start: string; end: string; upcoming: boolean; paired: number; pending: number };
+export type ReportCycle = CompletionTotals & { id: string; start: string; end: string; upcoming: boolean; paired: number; pending: number; checkedIn: number };
+export type ReportParticipant = {
+  code: string; displayName: string | null; eligible: number; selfCheckIns: number; confirmations: number; completedCycles: number;
+};
+export type ReportPlan = {
+  id: string; title: Record<Locale, string>; enrollment: EnrollmentTotals; completion: CompletionTotals;
+  cycles: ReportCycle[]; participants: ReportParticipant[];
+};
 export type SeasonReport = {
   today: string; timeZone: string; enrollment: EnrollmentTotals; completion: CompletionTotals;
-  plans: Array<{ id: string; title: Record<Locale, string>; enrollment: EnrollmentTotals; completion: CompletionTotals; cycles: ReportCycle[] }>;
+  plans: ReportPlan[];
+};
+type CheckInReportRow = Pick<ReportParticipant, 'code' | 'displayName'> & {
+  cycleNumber: number; start: string; end: string; done: Activity[]; confirmed: Activity[]; complete: boolean;
 };
 export type ScriptureEdition = 'web' | 'cus';
 export type ScriptureLookup = {
@@ -96,5 +106,8 @@ export type ScriptureLookup = {
   passages: Array<{ book: string; passage: string; text: string | null }>;
 };
 export const completionReport = httpsCallable<{ programId: string }, SeasonReport>(functions, 'completionReport');
+export const checkInReportDetails = httpsCallable<PlanScope & { cursor?: string }, {
+  rows: CheckInReportRow[]; nextCursor: string | null;
+}>(functions, 'checkInReportDetails');
 export const cycleScripture = httpsCallable<CycleScope & { edition: ScriptureEdition }, ScriptureLookup>(functions, 'cycleScripture');
 export const previewScripture = httpsCallable<{ edition: ScriptureEdition; references: Array<{ book: string; passage: string }> }, ScriptureLookup>(functions, 'previewScripture');

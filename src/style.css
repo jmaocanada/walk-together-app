@@ -205,6 +205,16 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .report-table { overflow-x: auto; margin-top: .65rem; }
 .report-table table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .report-table th, .report-table td { padding: .5rem; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
+.report-detail { display: grid; gap: .5rem; margin-block: 1rem; min-width: 0; }
+.report-detail h3 { margin: 0; font-size: 1rem; }
+.report-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.report-member-code { display: block; color: var(--muted); font-weight: 400; }
+.report-scroll { max-height: 26rem; }
+.report-scroll thead { position: sticky; top: 0; background: #fffdf7; }
+.report-trends td { width: 37%; font-variant-numeric: tabular-nums; }
+.report-trend-track { display: block; height: .45rem; margin-bottom: .25rem; overflow: hidden; background: #e8efe5; border-radius: .25rem; }
+.report-trend-track span { display: block; height: 100%; background: #4f7d69; }
+.report-trends td:last-child .report-trend-track span { background: #123e33; }
 .scripture-reader { margin-top: .85rem; }
 .scripture-reader label { display: grid; gap: .3rem; }
 .scripture-reader select { font: inherit; padding: .45rem; background: #fffdf7; border: 1px solid #698775; color: var(--green); border-radius: .45rem; max-width: 100%; }
