@@ -1,6 +1,6 @@
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { books, validReference } = require('./scripture.mjs');
-const { ephesiansDraft } = require('./ephesians.cjs');
+const { ephesiansDraft, refreshLegacyEphesiansDates } = require('./ephesians.cjs');
 
 function invalid(message) {
   throw new HttpsError('invalid-argument', message);
@@ -86,7 +86,13 @@ module.exports = function programEndpoints(db, organization, requireAdmin, verif
       const ref = programs.doc(ephesiansDraft.id);
       return db.runTransaction(async (transaction) => {
         const current = (await transaction.get(ref)).data();
-        if (current) return current;
+        if (current) {
+          const dates = refreshLegacyEphesiansDates(current);
+          if (!dates) return current;
+          const update = { ...dates, revision: current.revision + 1 };
+          transaction.update(ref, update);
+          return { ...current, ...update };
+        }
         const stored = { ...readProgram(ephesiansDraft), status: 'draft', revision: 1 };
         transaction.create(ref, stored);
         return stored;
