@@ -13,8 +13,8 @@ import { withStartupTimeout } from './startup';
 
 type Selection = PlanScope & { cycleId: string; destination: CycleDestination; notice?: PairNotice; request: number };
 
-export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: {
-  locale: Locale; earlierCheckIn: (id: string) => Activity[]; history: boolean; onHome: () => void;
+export function ProgramParticipant({ locale, earlierCheckIn, history, onHome, inboxTarget }: {
+  locale: Locale; earlierCheckIn: (id: string) => Activity[]; history: boolean; onHome: () => void; inboxTarget: HTMLElement | null;
 }) {
   const t = participantMessages[locale];
   const p = programMessages[locale];
@@ -178,7 +178,7 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome }: 
       </section>}
       {enrolled.length === 0 && available.length === 0 && <section className="card account-panel home-plan"><p>{t.wait}</p></section>}
     </>}
-    {!history && <PairInbox locale={locale} catalog={programs} onOpen={(notice) => {
+    {!history && <PairInbox locale={locale} catalog={programs} target={inboxTarget} onOpen={(notice) => {
       if (notice.cycleId) open({ programId: notice.programId, planId: notice.planId }, notice.cycleId, 'cycle', notice);
     }} />}
   </>;

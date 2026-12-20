@@ -1,7 +1,8 @@
 const { createHash } = require('node:crypto');
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { churchDay } = require('./calendar.cjs');
-const { activeEnrollment, inbox, pairingScope } = require('./plan-pairing.cjs');
+const { activeEnrollment, pairingScope } = require('./plan-pairing.cjs');
+const { inbox } = require('./inbox.cjs');
 
 async function broadcastPlanNotice(db, organization, scope, { kind, cycleId, createdAt, pairNames }, cutoff) {
   const today = churchDay(cutoff);

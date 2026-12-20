@@ -95,11 +95,15 @@ The `notifyCycleStarts` job runs daily at 4 a.m. in `America/Toronto`. For a sta
 
 The first time both partners have the same activity confirmed during a cycle, `notifyFirstCompletedPair` sends one plan-wide encouragement notice. The signed-in inbox shows both display names when available. Device alerts announce the milestone.
 
+For plan notices, search Cloud Logging for `Plan push submission` in the `pushPartnerUpdate` function. Each entry records the number of registered devices, FCM acceptances, invalid registrations, and other failures, without logging device tokens or names. An FCM acceptance records submission and does not confirm that the phone displayed an alert.
+
 With the local emulators running, run `node --test scripts/cycle-reminders.test.cjs scripts/plan-launch.test.cjs` to check date selection, pairing, recipient eligibility, streaks, and retry behavior. After an approved Functions and Hosting deployment, verify the daily job in Cloud Scheduler. Use an enrolled account with push enabled and a cycle starting on the test date to check both the device alert and inbox.
 
 ### Verify an update on an installed iPhone
 
 The footer shows the build ID on the sign-in screen and after sign-in. It is generated when the web bundle is built and uses the UTC format `YYYYMMDD-HHmmss.SSS`. Compare the installed app’s ID with the current hosted build when investigating an update.
+
+With **Badges** enabled in iOS notification settings for Walk Together, check that a new push updates the Home Screen icon. Open the inbox and mark its unread notices as read. The icon badge clears when the inbox has no unread notices.
 
 1. Before an approved Hosting deployment, sign in with a test account in both Safari and the installed Home Screen app. Leave the installed app on the overview and return to the Home Screen so the app stays in the background.
 2. Deploy a build with an identifiable change. Check that `/`, `/index.html`, and `/admin` respond with `Cache-Control: no-store`, the service worker and manifest revalidate, and the current hashed JS and CSS are marked immutable. Request a nonexistent `/assets/example-old.js` and confirm it returns HTTP 404. Repeat the `/` check with `?inbox=1`.

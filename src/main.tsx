@@ -33,6 +33,7 @@ function save(key: string, value: string) {
 
 function App() {
   const [menuTarget, setMenuTarget] = useState<HTMLDivElement | null>(null);
+  const [inboxTarget, setInboxTarget] = useState<HTMLDivElement | null>(null);
   const [appearance, setAppearance] = useState<Appearance>(() => {
     const storedTheme = read(themeKey);
     const storedSize = read(textSizeKey);
@@ -96,13 +97,13 @@ function App() {
             {(['en', 'zh-CN'] as const).map((language) => (
               <button key={language} type="button" lang={language} aria-pressed={locale === language} onClick={() => chooseLocale(language)}>{language === 'en' ? 'English' : '简体中文'}</button>
             ))}
-          </div><div ref={setMenuTarget} /></div>
+          </div><div ref={setInboxTarget} /><div ref={setMenuTarget} /></div>
         </div>
       </header>
       <main>
         <Accounts locale={locale} onLocale={chooseLocale} onPreferred={loadPreferred} menuTarget={menuTarget}
           appearance={appearance} onAppearance={chooseAppearance}>
-          {(uid, history, onHome) => <ProgramParticipant key={`${uid}:${history}`} locale={locale} history={history} onHome={onHome}
+          {(uid, history, onHome) => <ProgramParticipant key={`${uid}:${history}`} locale={locale} history={history} onHome={onHome} inboxTarget={inboxTarget}
             earlierCheckIn={(id) => {
               const stored = read(`walk-together:check-in:${uid}:${id}`)?.split(',') ?? [];
               return activities.filter((activity) => stored.includes(activity));
