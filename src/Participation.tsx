@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { acknowledgeCycle, getParticipation, joinPlan, pairInbox, readPairNotice, saveCycleCheckIn, updateCallPlan, type PairNotice, type Participation as State } from './firebase';
 import { activities, type Activity } from './messages';
 import { pairingMessages } from './pairing-messages';
@@ -10,17 +11,22 @@ import { PartnerThread } from './PartnerThread';
 import { threadMessages } from './thread-messages';
 import { PartnerCheckIn } from './PartnerCheckIn';
 import { ActivityChecklist } from './ActivityChecklist';
+import { updateAppBadge } from './pwa';
 
 type Titles = Pick<Program, 'id' | 'title' | 'plans'>;
 
-export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog: Titles[]; onOpen: (notice: PairNotice) => void }) {
+export function PairInbox({ locale, catalog, target, onOpen }: {
+  locale: Locale; catalog: Titles[]; target: HTMLElement | null; onOpen: (notice: PairNotice) => void;
+}) {
   const t = pairingMessages[locale];
   const calls = callMessages[locale];
   const chat = threadMessages[locale];
-  const [notices, setNotices] = useState<PairNotice[]>([]);
+  const [notices, setNotices] = useState<PairNotice[]>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(() => new URLSearchParams(window.location.search).has('inbox'));
+  const inboxId = useId();
+  const inbox = useRef<HTMLDetailsElement>(null);
   const update = useRef(0);
   useEffect(() => {
     let active = true;
@@ -37,17 +43,34 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
     const timer = window.setInterval(refresh, 6000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
-  const visibleNotices = notices.filter((notice) => notice.kind !== 'partner-upload');
+  const visibleNotices = (notices ?? []).filter((notice) => notice.kind !== 'partner-upload');
   const unread = visibleNotices.filter((notice) => !notice.read).length;
+  useEffect(() => {
+    if (notices) updateAppBadge(unread);
+  }, [notices, unread]);
   async function markRead(id: string) {
     setBusy(true);
     try {
       await readPairNotice({ id });
       update.current += 1;
-      setNotices((previous) => previous.map((item) => item.id === id ? { ...item, read: true } : item));
+      setNotices((previous) => previous?.map((item) => item.id === id ? { ...item, read: true } : item));
     } catch { setError(true); } finally { setBusy(false); }
   }
-  return <details className="card account-panel pairing-inbox" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+  return <>
+    {target && createPortal(<button type="button" className="inbox-shortcut"
+      aria-label={unread ? `${t.inbox}, ${t.unread(unread)}` : t.inbox}
+      title={t.inbox} aria-controls={inboxId} aria-expanded={expanded}
+      onClick={() => {
+        const panel = inbox.current;
+        if (!panel) return;
+        setExpanded(true);
+        panel.querySelector('summary')?.focus({ preventScroll: true });
+        panel.scrollIntoView({ block: 'start' });
+      }}>
+      <span aria-hidden="true">✉︎</span>
+      {unread > 0 && <span className="inbox-unread-dot" aria-hidden="true" />}
+    </button>, target)}
+    <details id={inboxId} ref={inbox} className="card account-panel pairing-inbox" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
     <summary>{t.inbox} <span role="status">{t.unread(unread)}</span></summary>
     {error && <p role="alert">{t.unavailable}</p>}
     {!visibleNotices.length && !error && <p>{t.emptyInbox}</p>}
@@ -78,7 +101,8 @@ export function PairInbox({ locale, catalog, onOpen }: { locale: Locale; catalog
         {!notice.read && <button type="button" className="secondary" disabled={busy} onClick={() => void markRead(notice.id)}>{t.markRead}</button>}
       </li>;
     })}</ul>
-  </details>;
+    </details>
+  </>;
 }
 
 export function Participation({ locale, program, plan, cycle, prior, callFocus, threadFocus, ownFocus, reviewFocus, planOpen }: {

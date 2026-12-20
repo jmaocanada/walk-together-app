@@ -4,7 +4,8 @@ const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { nextCall, callView } = require('./call-scheduling.cjs');
 const { churchDay, churchTimeZone } = require('./calendar.cjs');
 const { activities, confirmedActivities, sameActivityConfirmed } = require('./check-ins.cjs');
-const { activeEnrollment, pairingOpen, pairingScope, pairingLock, inbox: participantInbox, notifyPairing, savePair, drawPartner } = require('./plan-pairing.cjs');
+const { activeEnrollment, pairingOpen, pairingScope, pairingLock, notifyPairing, savePair, drawPartner } = require('./plan-pairing.cjs');
+const { inbox: participantInbox, recentInbox } = require('./inbox.cjs');
 const { checkInStreak } = require('./check-in-streak.cjs');
 const { countPairs, completedPairCount } = require('./completed-pair-count.cjs');
 
@@ -330,7 +331,7 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
     }),
     pairInbox: onCall(async (request) => {
       const { uid } = await participant(request);
-      const results = await inbox(uid).orderBy('createdAt', 'desc').limit(50).get();
+      const results = await recentInbox(organization, uid).get();
       return results.docs.map((item) => ({ ...item.data(), id: item.id }));
     }),
     readPairNotice: onCall(async (request) => {

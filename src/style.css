@@ -73,6 +73,17 @@ h1, h2, p { margin: 0; }
 .masthead-inner, main { width: min(100% - 2rem, 64rem); margin-inline: auto; }
 .masthead-inner { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .masthead-actions { display: flex; align-items: center; gap: .35rem; margin-inline-start: auto; }
+.masthead-actions > div:empty { display: none; }
+.masthead-inner:has(.inbox-shortcut) { flex-wrap: wrap; padding-block: .35rem; }
+.inbox-shortcut {
+  display: grid; place-items: center; position: relative; inline-size: 44px; block-size: 44px;
+  padding: 0; color: inherit; background: transparent; border: 0; border-radius: .45rem; font-size: 1.3rem;
+}
+.inbox-shortcut:focus-visible { outline-color: var(--on-deep); }
+.inbox-unread-dot {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 6px; inline-size: 10px; block-size: 10px;
+  background: #ff6468; border: 1px solid var(--deep); border-radius: 50%;
+}
 :root:is([data-text-size="large"], [data-text-size="extraLarge"]) .masthead-inner { flex-wrap: wrap; padding-block: .35rem; }
 .account-menu { position: relative; }
 .account-menu > summary { display: grid; place-items: center; width: 44px; height: 44px; font-size: 1.4rem; cursor: pointer; list-style: none; border-radius: .45rem; }
@@ -201,7 +212,7 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .schedule-preview li, .paste-results li { padding-block: .15rem; }
 .pairing-admin, .participation, .pairing-inbox { width: 100%; max-width: none; }
 .pairing-admin > button, .pairing-inbox button { margin-block: .6rem; }
-.pairing-inbox { margin-bottom: 1rem; }
+.pairing-inbox { margin-bottom: 1rem; scroll-margin-block-start: 1rem; }
 .display-name-profile { margin-bottom: 1rem; }
 .display-name-profile summary { cursor: pointer; }
 .pairing-inbox summary { cursor: pointer; font-weight: 650; }

@@ -1,6 +1,7 @@
 const { randomInt } = require('node:crypto');
 const { FieldValue } = require('firebase-admin/firestore');
 const { churchDay, churchTimeZone } = require('./calendar.cjs');
+const { inbox } = require('./inbox.cjs');
 
 const churchHour = new Intl.DateTimeFormat('en-GB', { timeZone: churchTimeZone, hour: 'numeric', hourCycle: 'h23' });
 
@@ -23,7 +24,6 @@ function pairingScope(program, planId) {
 }
 
 const history = (scope, uid) => scope.program.collection('pairingHistory').doc(uid);
-const inbox = (organization, uid) => organization.collection('inboxes').doc(uid).collection('items');
 const pairingLock = (scope, group) => scope.scope.collection('matching').doc(group);
 
 function notifyPairing(transaction, organization, scope, uid, pair, kind, at) {
@@ -70,4 +70,4 @@ async function pairAtLaunch(db, organization, scope, today, scheduledAt) {
   }
 }
 
-module.exports = { activeEnrollment, pairingOpen, pairingScope, pairingLock, inbox, notifyPairing, savePair, drawPartner, pairAtLaunch };
+module.exports = { activeEnrollment, pairingOpen, pairingScope, pairingLock, notifyPairing, savePair, drawPartner, pairAtLaunch };

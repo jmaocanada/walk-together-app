@@ -33,12 +33,20 @@ self.addEventListener('push', (event) => {
   let notification;
   try { notification = event.data?.json().data; } catch { return; }
   if (notification?.app !== 'walk-together' || !notification.title || !notification.body) return;
-  event.waitUntil(caches.match('/device-push-enabled', { cacheName: 'walk-together-push' }).then((enabled) => {
-    if (enabled) return self.registration.showNotification(notification.title, {
-      body: notification.body,
-      icon: '/icon-192.png',
-      tag: notification.tag,
-    });
+  event.waitUntil(caches.match('/device-push-enabled', { cacheName: 'walk-together-push' }).then(async (enabled) => {
+    if (!enabled) return;
+    const unread = typeof notification.unread === 'string' && /^\d+$/.test(notification.unread)
+      ? Number(notification.unread) : NaN;
+    await Promise.all([
+      self.registration.showNotification(notification.title, {
+        body: notification.body,
+        icon: '/icon-192.png',
+        tag: notification.tag,
+      }),
+      Number.isSafeInteger(unread)
+        ? self.navigator.setAppBadge?.(unread).catch(() => {})
+        : undefined,
+    ]);
   }));
 });
 

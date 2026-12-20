@@ -3,9 +3,10 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
-const { warn } = require('firebase-functions/logger');
+const { info, warn } = require('firebase-functions/logger');
 const { churchDay } = require('./calendar.cjs');
 const { activeEnrollment } = require('./plan-pairing.cjs');
+const { recentInbox } = require('./inbox.cjs');
 
 const subjects = {
   'partner-check-in': { en: 'Check-in update', 'zh-CN': '打卡更新' },
@@ -71,7 +72,13 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
       } else if (enrollment.data()?.pairId !== notice.threadId) return;
 
       const targets = await devices.where('uid', '==', uid).limit(20).get();
-      await Promise.all(targets.docs.map(async (target) => {
+      const unread = targets.empty ? null : await recentInbox(organization, uid).select('kind', 'read').get()
+        .then(({ docs }) => docs.filter((item) => item.get('kind') !== 'partner-upload' && !item.get('read')).length)
+        .catch((error) => {
+          warn('Push badge count unavailable', { code: error.code ?? 'unknown' });
+          return null;
+        });
+      const results = await Promise.all(targets.docs.map(async (target) => {
         const { token, locale } = target.data();
         const body = notice.kind === 'plan-started' ? planStartBodies[notice.partnerAssigned ? 'paired' : 'pending'][locale] : bodies[locale];
         try {
@@ -80,17 +87,26 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
             data: {
               app: 'walk-together', title: subjects[notice.kind][locale], body,
               tag: `walk-together-${noticeId}`,
+              ...(unread !== null && { unread: String(unread) }),
             },
             webpush: { headers: { TTL: String(lifetimeSeconds) } },
           });
+          return 'accepted';
         } catch (error) {
           if (invalidTokens.has(error.code)) {
             await target.ref.delete({ lastUpdateTime: target.updateTime }).catch(() => {});
-          } else {
-            warn('Push delivery failed', { code: error.code ?? 'unknown' });
+            return 'invalid';
           }
+          warn('Push delivery failed', { code: error.code ?? 'unknown' });
+          return 'failed';
         }
       }));
+      if (planNotice) {
+        // Record what FCM accepted without logging recipients, device tokens, or notice content.
+        const totals = { accepted: 0, invalid: 0, failed: 0 };
+        for (const result of results) totals[result]++;
+        info('Plan push submission', { kind: notice.kind, noticeId, registrations: targets.size, ...totals });
+      }
     }) }),
   };
 };

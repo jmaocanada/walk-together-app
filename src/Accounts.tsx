@@ -16,6 +16,7 @@ import { ProgramAdmin } from './ProgramAdmin';
 import { PairingAdmin } from './PairingAdmin';
 import { Reports } from './Reports';
 import { AppearanceSettings, type Appearance } from './AppearanceSettings';
+import { updateAppBadge } from './pwa';
 import { startupTimeout, withStartupTimeout } from './startup';
 
 const emailAction = isStaging ? { url: window.location.origin } : undefined;
@@ -535,6 +536,7 @@ export function Accounts(props: AccountProps) {
     const timer = window.setTimeout(() => setSessionStalled(true), startupTimeout);
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       window.clearTimeout(timer);
+      if (!user) updateAppBadge(0);
       setSession(user ? { user, verified: user.emailVerified || Boolean(user.phoneNumber && !user.email) } : null);
     });
     return () => { window.clearTimeout(timer); unsubscribe(); };

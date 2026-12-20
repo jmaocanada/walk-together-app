@@ -25,6 +25,10 @@ export const worker = 'serviceWorker' in navigator && isSecureContext
   ? navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(() => undefined)
   : Promise.resolve(undefined);
 
+export function updateAppBadge(unread: number) {
+  void navigator.setAppBadge?.(unread).catch(() => {});
+}
+
 function checkForUpdate() {
   if (document.visibilityState === 'visible') {
     void worker.then((registration) => registration?.update()).catch(() => {});

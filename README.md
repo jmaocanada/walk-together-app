@@ -102,5 +102,7 @@ The [hosted pilot](https://walk-together-pilot-2027.web.app/) supports email and
 Open **Menu → Install app** for Home Screen instructions. Once staging push is enabled, participants can choose **Menu → Device notifications** to receive alerts for new cycles, partner check-ins, chat messages, and call proposals. The installed app needs a connection to load plans and save check-ins.
 
 Open **Menu → Settings** to choose a theme and text size for this device, view your account information, or update your display name.
+In the participant view, the top-right inbox button opens notifications. A red dot indicates at least one unread notice.
+On supported installed apps, the Home Screen icon also shows the unread count. On iPhone or iPad, allow notifications and enable **Badges** for Walk Together in device settings.
 
 Use a branch and pull request for each change. Describe what changed and how you verified it. For interface changes, check both languages and a phone-sized viewport. Confirm Firebase setup changes with the maintainers who operate the hosted environment.
