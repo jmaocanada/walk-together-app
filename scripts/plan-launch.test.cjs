@@ -10,6 +10,7 @@ const { ephesiansDraft } = require('../functions/ephesians.cjs');
 const cycleReminders = require('../functions/cycle-reminders.cjs');
 const participation = require('../functions/participation.cjs');
 const { firstPairNotice } = require('../functions/plan-notices.cjs');
+const programEndpoints = require('../functions/programs.cjs');
 
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 const day = 86_400_000;
@@ -23,6 +24,50 @@ test('Ephesians assigns all 52 readings to consecutive Monday–Sunday cycles', 
     assert.equal(new Date(cycle.start).getUTCDay(), 1);
     assert.equal(Date.parse(cycle.end) - Date.parse(cycle.start), 6 * day);
     if (index) assert.equal(Date.parse(cycle.start) - Date.parse(cycles[index - 1].end), day);
+  }
+});
+
+test('reimport corrects the original Ephesians draft dates only once', { timeout: 30_000 }, async () => {
+  const app = initializeApp({ projectId: 'demo-walk-together' });
+  const db = getFirestore(app);
+  const church = db.collection('organizations').doc(`import-${randomUUID()}`);
+  const doc = church.collection('programs').doc(ephesiansDraft.id);
+  const importDraft = programEndpoints(db, church, async () => 'fixture-admin').importEphesians;
+  const earlierDates = [
+    ['2027-01-01', '2027-04-30'],
+    ['2027-05-01', '2027-08-31'],
+    ['2027-09-01', '2027-12-31'],
+  ];
+  const draft = structuredClone(ephesiansDraft);
+  Object.assign(draft, { start: '2027-01-01', end: '2027-12-31', status: 'draft', revision: 4 });
+  for (const [index, plan] of draft.plans.entries()) {
+    [plan.start, plan.end] = earlierDates[index];
+    const date = (offset) => new Date(Date.parse(plan.start) + offset * day).toISOString().slice(0, 10);
+    for (const [week, cycle] of plan.cycles.entries()) {
+      cycle.start = date(week * 7);
+      cycle.end = week === plan.cycles.length - 1 ? plan.end : date(week * 7 + 6);
+    }
+  }
+  draft.plans[0].title.en = 'Edited fixture title';
+  draft.plans[0].cycles[0].references = [{ book: 'EPH', passage: '1:3-4' }];
+  try {
+    await doc.set(draft);
+    const refreshed = await importDraft.run({});
+    assert.equal(refreshed.start, '2026-12-28');
+    assert.equal(refreshed.end, '2027-12-26');
+    assert.equal(refreshed.revision, 5);
+    assert.equal(refreshed.plans[0].cycles[0].end, '2027-01-03');
+    assert.equal(refreshed.plans[0].title.en, 'Edited fixture title');
+    assert.deepEqual(refreshed.plans[0].cycles[0].references, [{ book: 'EPH', passage: '1:3-4' }]);
+    assert.deepEqual(await importDraft.run({}), refreshed);
+    await doc.set({ ...draft, status: 'published' });
+    assert.equal((await importDraft.run({})).start, '2027-01-01');
+    draft.plans[0].cycles[0].end = '2027-01-06';
+    await doc.set(draft);
+    assert.deepEqual(await importDraft.run({}), draft);
+  } finally {
+    await doc.delete();
+    await deleteApp(app);
   }
 });
 

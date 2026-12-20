@@ -39,7 +39,7 @@ Run `npm.cmd run build` to check types and build the UI. While the emulators are
 
 ### Draft and publish Scripture schedules
 
-In **Administrator → Plan administration**, choose **Import 2027 Ephesians** to open a draft with the three plans and all 52 ordered references. A new import starts December 28, 2026, with Monday–Sunday cycles through December 26, 2027. If the season already exists, the import opens the saved schedule.
+In **Administrator → Plan administration**, choose **Import 2027 Ephesians** to open a draft with the three plans and all 52 ordered references. A new import starts December 28, 2026, with Monday–Sunday cycles through December 26, 2027. Importing again updates dates for an existing draft that still uses the original January 1 template. It keeps your titles and Scripture assignments. Drafts with custom dates and published or archived seasons open as saved.
 
 For a new season, enter its dates and titles in both languages, then add a plan. Set its cadence and choose **Generate cycle dates**. Short intervals at the end are shown in the date preview. Select the default Bible book, then open **Paste passage list**. Use one line per cycle, separate multiple passages in a cycle with semicolons, or paste a single comma-separated list. For example, `1:3; 1:4` assigns two passages to the same cycle, while a new line moves to the next cycle. Preview the mapping before applying. Existing assignments stay in place unless you explicitly choose to replace them.
 

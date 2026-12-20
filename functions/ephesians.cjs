@@ -27,3 +27,41 @@ exports.ephesiansDraft = {
   title: { en: '2027 Ephesians season', 'zh-CN': '2027 年以弗所书祷伴计划' },
   start, end: plans.at(-1).end, plans,
 };
+
+const legacyPlanDates = [
+  ['2027-01-01', '2027-04-30'],
+  ['2027-05-01', '2027-08-31'],
+  ['2027-09-01', '2027-12-31'],
+];
+
+function refreshLegacyEphesiansDates(draft) {
+  if (draft.status !== 'draft' || draft.start !== '2027-01-01' || draft.end !== '2027-12-31'
+    || draft.plans?.length !== plans.length) return null;
+
+  const matchesLegacy = plans.every((template, index) => {
+    const saved = draft.plans[index];
+    const [first, last] = legacyPlanDates[index];
+    if (saved.id !== template.id || saved.start !== first || saved.end !== last
+      || saved.cadence !== 'weekly' || saved.cycles?.length !== template.cycles.length) return false;
+    const legacyDate = (offset) => new Date(Date.parse(first) + offset * day).toISOString().slice(0, 10);
+    return saved.cycles.every((cycle, week) => cycle.id === template.cycles[week].id
+      && cycle.start === legacyDate(week * 7)
+      && cycle.end === (week === saved.cycles.length - 1 ? last : legacyDate(week * 7 + 6)));
+  });
+  if (!matchesLegacy) return null;
+
+  return {
+    start,
+    end: plans.at(-1).end,
+    plans: draft.plans.map((plan, index) => ({
+      ...plan,
+      start: plans[index].start,
+      end: plans[index].end,
+      cycles: plan.cycles.map((cycle, week) => ({
+        ...cycle, start: plans[index].cycles[week].start, end: plans[index].cycles[week].end,
+      })),
+    })),
+  };
+}
+
+exports.refreshLegacyEphesiansDates = refreshLegacyEphesiansDates;
