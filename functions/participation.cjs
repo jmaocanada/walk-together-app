@@ -331,16 +331,25 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
     }),
     pairInbox: onCall(async (request) => {
       const { uid } = await participant(request);
-      const results = await recentInbox(organization, uid).get();
-      return results.docs.map((item) => ({ ...item.data(), id: item.id }));
+      const results = await recentInbox(organization, uid);
+      return results.map((item) => ({ ...item.data(), id: item.id }));
     }),
     readPairNotice: onCall(async (request) => {
       const { uid } = await participant(request);
       const notice = inbox(uid).doc(validId(request.data?.id, /^[A-Za-z0-9-]{1,80}$/));
-      await db.runTransaction(async (transaction) => {
-        if ((await transaction.get(notice)).exists) transaction.update(notice, { read: true });
+      const { action = 'read', createdAt } = request.data;
+      if (!['read', 'unread', 'delete'].includes(action) ||
+        ((action !== 'read' || createdAt !== undefined) && !Number.isSafeInteger(createdAt))) {
+        fail('invalid-argument', 'invalid-selection');
+      }
+      const changed = await db.runTransaction(async (transaction) => {
+        const current = (await transaction.get(notice)).data();
+        if (!current || current.deleted ||
+          (createdAt !== undefined && createdAt !== current.createdAt)) return false;
+        transaction.update(notice, action === 'delete' ? { deleted: true, read: true } : { read: action === 'read' });
+        return true;
       });
-      return { read: true };
+      return { read: action !== 'unread', changed };
     }),
   };
 };

@@ -211,12 +211,45 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .schedule-preview ol { padding-inline-start: 1.5rem; }
 .schedule-preview li, .paste-results li { padding-block: .15rem; }
 .pairing-admin, .participation, .pairing-inbox { width: 100%; max-width: none; }
-.pairing-admin > button, .pairing-inbox button { margin-block: .6rem; }
+.pairing-admin > button, .inbox-detail button { margin-block: .6rem; }
 .pairing-inbox { margin-bottom: 1rem; scroll-margin-block-start: 1rem; }
 .display-name-profile { margin-bottom: 1rem; }
 .display-name-profile summary { cursor: pointer; }
-.pairing-inbox summary { cursor: pointer; font-weight: 650; }
-.pairing-inbox summary span { font-weight: 400; margin-inline-start: .4rem; }
+.inbox-heading { cursor: pointer; font-weight: 650; }
+.inbox-heading span { font-weight: 400; margin-inline-start: .4rem; }
+.inbox-list { list-style: none; padding: 0; margin: .65rem 0 0; }
+.inbox-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+  border-block-start: 1px solid var(--line);
+}
+.inbox-item[data-unread="true"] { background: var(--tint); }
+.pairing-inbox .inbox-row {
+  display: grid; gap: .15rem; min-width: 0; width: 100%; padding: .65rem .75rem;
+  border: 0; background: transparent; color: var(--ink); text-align: start; font-weight: 400;
+}
+.inbox-row:hover, .inbox-actions > summary:hover { background: var(--self-tint); }
+.inbox-item[data-unread="true"] .inbox-row-title { font-weight: 750; }
+.inbox-row-title, .inbox-preview { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.inbox-preview { color: var(--muted); font-size: .85em; }
+.inbox-actions { position: relative; margin: .2rem; }
+.inbox-actions > summary {
+  display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px;
+  list-style: none; color: var(--green); font-size: 1.25em; cursor: pointer; border-radius: .4rem;
+}
+.inbox-actions > summary::-webkit-details-marker { display: none; }
+.inbox-actions-panel {
+  position: absolute; z-index: 2; inset-inline-end: 0; min-width: 10rem; max-width: 75vw;
+  background: var(--surface); border: 1px solid var(--line); border-radius: .45rem;
+  padding: .2rem; box-shadow: 0 .3rem .85rem var(--shadow);
+}
+.inbox-actions-panel button {
+  display: block; width: 100%; background: transparent; border: 0; min-height: 44px;
+  color: var(--green); text-align: start; padding: .4rem .6rem;
+}
+.inbox-actions-panel button:hover { background: var(--tint); }
+.inbox-actions-panel button:last-child { color: var(--danger); }
+.inbox-detail { grid-column: 1 / -1; padding: .25rem .75rem .65rem; overflow-wrap: anywhere; }
+.inbox-detail small { margin-block-start: .35rem; }
 .private-thread { border-top: 1px solid var(--line); padding-top: .75rem; margin-top: .75rem; }
 .private-thread > summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
 .private-thread > label { display: grid; gap: .25rem; margin-block: .7rem; }
@@ -241,7 +274,7 @@ small { color: var(--muted); display: block; font-size: .87rem; line-height: 1.4
 .attachment-preview { display: grid; gap: .6rem; padding: .65rem; background: var(--surface); border-radius: .6rem; }
 .recording-status { color: var(--danger); font-weight: 650; font-variant-numeric: tabular-nums; }
 .share-confirmation { color: var(--green); font-weight: 650; }
-.pairing-admin ul, .pairing-inbox ul { padding-inline-start: 1.25rem; }
+.pairing-admin ul { padding-inline-start: 1.25rem; }
 .participation > button, .pair-status button { margin-top: .55rem; }
 .pair-status, .own-check-in, .partner-progress { display: grid; gap: .65rem; margin-block: .85rem; }
 .pair-status { border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
