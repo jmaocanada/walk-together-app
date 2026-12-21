@@ -478,8 +478,18 @@ async function checkParticipation(admin, adminOnly) {
     own = await get(a.token);
     assert.deepEqual((await save(a, own.pairId, 'pray')).result?.done, ['write', 'pray']);
     assert.deepEqual((await get(c.token)).partner.checkIn.done, ['write', 'pray']);
-    assert.equal((await call('readPairNotice', { id: (await notices(a))[0].id }, a.token)).result?.read, true);
+    const { id: inboxId, createdAt } = (await notices(a))[0];
+    assert.equal((await call('readPairNotice', { id: inboxId }, a.token)).result?.read, true);
     assert.equal((await notices(a)).filter((item) => item.read).length, 1);
+    const changeNotice = (action, token = a.token, version = createdAt) =>
+      call('readPairNotice', { id: inboxId, action, createdAt: version }, token);
+    assert.equal((await changeNotice('delete', brother.token)).result?.changed, false);
+    assert.equal((await changeNotice('delete', a.token, createdAt - 1)).result?.changed, false);
+    assert.deepEqual((await changeNotice('unread')).result, { read: false, changed: true });
+    assert.equal((await notices(a)).find((item) => item.id === inboxId)?.read, false);
+    assert.equal((await changeNotice('delete')).result?.changed, true);
+    assert.equal((await notices(a)).some((item) => item.id === inboxId), false);
+    assert.equal((await changeNotice('unread')).result?.changed, false);
     const elsewhere = { ...scope, planId: secondPlan, cycleId: 'another-cycle' };
     assert.equal((await get(a.token, elsewhere)).enrolled, false);
     assert.equal((await join(a, elsewhere)).result?.joined, true);

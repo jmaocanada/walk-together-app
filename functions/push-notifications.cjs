@@ -62,7 +62,7 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
       const notice = event.data?.after.data();
       const previous = event.data?.before.data();
       const planNotice = planNotices.has(notice?.kind);
-      if (!notice || notice.read || (!planNotice && !notice.threadId) || !Object.hasOwn(subjects, notice.kind)
+      if (!notice || notice.read || notice.deleted || (!planNotice && !notice.threadId) || !Object.hasOwn(subjects, notice.kind)
         || previous?.createdAt === notice.createdAt || notice.createdAt < Date.now() - lifetimeSeconds * 1000) return;
       const { uid, noticeId } = event.params;
       const enrollment = await organization.collection('programs').doc(notice.programId)
@@ -72,8 +72,8 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
       } else if (enrollment.data()?.pairId !== notice.threadId) return;
 
       const targets = await devices.where('uid', '==', uid).limit(20).get();
-      const unread = targets.empty ? null : await recentInbox(organization, uid).select('kind', 'read').get()
-        .then(({ docs }) => docs.filter((item) => item.get('kind') !== 'partner-upload' && !item.get('read')).length)
+      const unread = targets.empty ? null : await recentInbox(organization, uid, true)
+        .then((items) => items.filter((item) => item.get('kind') !== 'partner-upload' && !item.get('read')).length)
         .catch((error) => {
           warn('Push badge count unavailable', { code: error.code ?? 'unknown' });
           return null;

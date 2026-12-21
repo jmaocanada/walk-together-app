@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { acknowledgeCycle, getParticipation, joinPlan, pairInbox, readPairNotice, saveCycleCheckIn, updateCallPlan, type PairNotice, type Participation as State } from './firebase';
+import { acknowledgeCycle, getParticipation, joinPlan, pairInbox, readPairNotice, saveCycleCheckIn, updateCallPlan, type NoticeAction, type PairNotice, type Participation as State } from './firebase';
 import { activities, type Activity } from './messages';
 import { pairingMessages } from './pairing-messages';
 import type { Locale } from './plan';
@@ -23,7 +23,9 @@ export function PairInbox({ locale, catalog, target, onOpen }: {
   const chat = threadMessages[locale];
   const [notices, setNotices] = useState<PairNotice[]>();
   const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const [busy, setBusy] = useState<string>();
+  const [opened, setOpened] = useState<string>();
   const [expanded, setExpanded] = useState(() => new URLSearchParams(window.location.search).has('inbox'));
   const inboxId = useId();
   const inbox = useRef<HTMLDetailsElement>(null);
@@ -41,20 +43,35 @@ export function PairInbox({ locale, catalog, target, onOpen }: {
     }
     void refresh();
     const timer = window.setInterval(refresh, 6000);
-    return () => { active = false; window.clearInterval(timer); };
+    function dismissActions(event: PointerEvent) {
+      const menu = inbox.current?.querySelector<HTMLDetailsElement>('.inbox-actions[open]');
+      if (menu && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener('pointerdown', dismissActions);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('pointerdown', dismissActions);
+    };
   }, []);
   const visibleNotices = (notices ?? []).filter((notice) => notice.kind !== 'partner-upload');
   const unread = visibleNotices.filter((notice) => !notice.read).length;
   useEffect(() => {
     if (notices) updateAppBadge(unread);
   }, [notices, unread]);
-  async function markRead(id: string) {
-    setBusy(true);
+  async function changeNotice(notice: PairNotice, action: NoticeAction) {
+    setBusy(notice.id);
+    setActionError(false);
+    update.current += 1;
     try {
-      await readPairNotice({ id });
+      const { data } = await readPairNotice({ id: notice.id, createdAt: notice.createdAt, action });
       update.current += 1;
-      setNotices((previous) => previous?.map((item) => item.id === id ? { ...item, read: true } : item));
-    } catch { setError(true); } finally { setBusy(false); }
+      if (!data.changed) return;
+      const matches = (item: PairNotice) => item.id === notice.id && item.createdAt === notice.createdAt;
+      setNotices((previous) => action === 'delete'
+        ? previous?.filter((item) => !matches(item))
+        : previous?.map((item) => matches(item) ? { ...item, read: data.read } : item));
+    } catch { setActionError(true); } finally { setBusy(undefined); }
   }
   return <>
     {target && createPortal(<button type="button" className="inbox-shortcut"
@@ -71,10 +88,12 @@ export function PairInbox({ locale, catalog, target, onOpen }: {
       {unread > 0 && <span className="inbox-unread-dot" aria-hidden="true" />}
     </button>, target)}
     <details id={inboxId} ref={inbox} className="card account-panel pairing-inbox" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-    <summary>{t.inbox} <span role="status">{t.unread(unread)}</span></summary>
+    <summary className="inbox-heading">{t.inbox} <span role="status">{t.unread(unread)}</span></summary>
     {error && <p role="alert">{t.unavailable}</p>}
-    {!visibleNotices.length && !error && <p>{t.emptyInbox}</p>}
-    <ul>{visibleNotices.map((notice) => {
+    {actionError && <p role="alert">{t.unavailable}</p>}
+    {!notices && !error && <p role="status">{t.loading}</p>}
+    {notices && !visibleNotices.length && !error && <p>{t.emptyInbox}</p>}
+    <ul className="inbox-list" role="list">{visibleNotices.map((notice) => {
       const program = catalog.find((item) => item.id === notice.programId);
       const plan = program?.plans.find((item) => item.id === notice.planId);
       const review = notice.kind === 'partner-check-in';
@@ -91,14 +110,48 @@ export function PairInbox({ locale, catalog, target, onOpen }: {
         case 'partner-upload': return null;
         default: label = calls[notice.kind];
       }
-      return <li key={notice.id}>
-        <strong>{label}</strong>
-        <small>{plan?.title[locale]} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(notice.createdAt)}</small>
-        {notice.cycleId && plan && <button type="button" className="secondary" disabled={busy && !notice.read} onClick={() => {
-          onOpen(notice);
-          if (!notice.read) void markRead(notice.id);
-        }}>{opensCycle ? t.openCycle : review ? t.openReview : notice.kind === 'partner-message' ? chat.open : calls.open}</button>}
-        {!notice.read && <button type="button" className="secondary" disabled={busy} onClick={() => void markRead(notice.id)}>{t.markRead}</button>}
+      const title = t.inboxTitles[notice.kind];
+      const detailId = `${inboxId}-${notice.id}`;
+      const isOpen = opened === notice.id;
+      return <li key={notice.id} className="inbox-item" data-unread={!notice.read}>
+        <button type="button" className="inbox-row" aria-expanded={isOpen} aria-controls={detailId}
+          aria-label={notice.read ? title : `${title}, ${t.unreadNotice}`}
+          aria-disabled={Boolean(busy && !isOpen && !notice.read)}
+          onClick={() => {
+            if (busy && !isOpen && !notice.read) return;
+            setOpened(isOpen ? undefined : notice.id);
+            if (!isOpen && !notice.read) void changeNotice(notice, 'read');
+          }}>
+          <span className="inbox-row-title">{title}</span>
+          <span className="inbox-preview">{label}</span>
+        </button>
+        <details className="inbox-actions" name={`${inboxId}-actions`} onKeyDown={(event) => {
+          if (event.key === 'Escape' && event.currentTarget.open) {
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus();
+          }
+        }}>
+          <summary aria-label={t.noticeActions(title)}>⋯</summary>
+          <div className="inbox-actions-panel">
+            {([notice.read ? 'unread' : 'read', 'delete'] as const).map((action) => <button type="button"
+              key={action} aria-disabled={Boolean(busy)} onClick={(event) => {
+                if (busy) return;
+                const menu = event.currentTarget.closest('details');
+                if (menu) menu.open = false;
+                if (action === 'delete') inbox.current?.querySelector('summary')?.focus();
+                else menu?.querySelector('summary')?.focus();
+                void changeNotice(notice, action);
+              }}>{action === 'delete' ? t.deleteNotice : action === 'read' ? t.markRead : t.markUnread}</button>)}
+          </div>
+        </details>
+        <div id={detailId} className="inbox-detail" hidden={!isOpen}>
+          <p>{label}</p>
+          <small>{[plan?.title[locale], new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(notice.createdAt)].filter(Boolean).join(' · ')}</small>
+          {notice.cycleId && plan && <button type="button" className="secondary" onClick={() => {
+            setExpanded(false);
+            onOpen(notice);
+          }}>{opensCycle ? t.openCycle : review ? t.openReview : notice.kind === 'partner-message' ? chat.open : calls.open}</button>}
+        </div>
       </li>;
     })}</ul>
     </details>

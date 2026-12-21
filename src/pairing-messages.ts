@@ -29,7 +29,15 @@ export const pairingMessages = {
       : names.length === 1
         ? `${names[0]} and their prayer partner were the first pair to complete this cycle. Keep going!`
         : 'The first pair has completed this cycle. Keep going!',
-    markRead: 'Mark as read', unread: (count: number) => `${count} unread`,
+    inboxTitles: {
+      paired: 'Prayer partner assigned', pending: 'Pairing update', 'partner-message': 'New private message',
+      'partner-check-in': 'Partner check-in', 'cycle-started': 'New cycle', 'plan-started': 'Plan started',
+      'first-pair-completed': 'First pair to finish', 'call-proposed': 'Prayer call proposed',
+      'call-accepted': 'Prayer call confirmed', 'call-declined': 'Prayer call declined', 'call-canceled': 'Prayer call canceled',
+    },
+    markRead: 'Mark as read', markUnread: 'Mark as unread', deleteNotice: 'Delete from inbox',
+    noticeActions: (title: string) => `Options for ${title}`, unreadNotice: 'Unread',
+    unread: (count: number) => `${count} unread`,
     workspace: 'Prayer partner management', choose: 'Choose a participant', first: 'First participant', second: 'Second participant',
     review: 'Review pairing', assign: 'Confirm pairing', cancel: 'Cancel', choosePair: 'Choose two participants in the same pairing group.',
     pendingAfter: 'These participants will return to the waiting list:', pairedWith: 'Currently paired with', noDisplacement: 'No other participants will be affected.',
@@ -68,7 +76,15 @@ export const pairingMessages = {
       : names.length === 1
         ? `${names[0]}和祷伴是第一对完成本周期的祷伴。继续加油！`
         : '第一对祷伴已完成本周期。继续加油！',
-    markRead: '标为已读', unread: (count: number) => `${count} 条未读`,
+    inboxTitles: {
+      paired: '已安排祷伴', pending: '配对更新', 'partner-message': '新私聊消息',
+      'partner-check-in': '祷伴打卡', 'cycle-started': '新打卡周期', 'plan-started': '计划已开始',
+      'first-pair-completed': '首对完成打卡', 'call-proposed': '通话时间建议',
+      'call-accepted': '通话已确认', 'call-declined': '通话建议已婉拒', 'call-canceled': '通话已取消',
+    },
+    markRead: '标为已读', markUnread: '标为未读', deleteNotice: '从通知列表删除',
+    noticeActions: (title: string) => `${title}的选项`, unreadNotice: '未读',
+    unread: (count: number) => `${count} 条未读`,
     workspace: '祷伴管理', choose: '选择参与者', first: '第一位参与者', second: '第二位参与者',
     review: '核对配对', assign: '确认配对', cancel: '取消', choosePair: '请选择同一配对类别的两位参与者。',
     pendingAfter: '以下参与者将返回等待名单：', pairedWith: '当前祷伴', noDisplacement: '此配对不会影响其他参与者。',
