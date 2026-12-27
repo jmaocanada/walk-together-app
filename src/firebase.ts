@@ -51,7 +51,7 @@ export type ParticipantSchedule = {
   today: string;
   streak: number;
   programs: Program[];
-  plans: Array<PlanScope & { enrolled: boolean; active: boolean; open: boolean; visible: boolean }>;
+  plans: Array<PlanScope & { enrolled: boolean; active: boolean; open: boolean; visible: boolean; partnerName?: string | null }>;
 };
 export const participantHome = httpsCallable<void, ParticipantSchedule>(functions, 'participantHome');
 export type CheckInRecord = { done: Activity[]; shared: boolean; confirmed: Activity[] };
@@ -69,7 +69,7 @@ export type PairNotice = {
   id: string;
   kind: 'paired' | 'pending' | 'partner-message' | 'partner-upload' | 'partner-check-in' | 'cycle-started'
     | 'plan-started' | 'first-pair-completed' | `call-${CallStatus}`;
-  programId: string; planId: string; cycleId?: string; threadId?: string; partnerAssigned?: boolean; pairNames?: string[]; createdAt: number; read: boolean;
+  programId: string; planId: string; cycleId?: string; threadId?: string; partnerAssigned?: boolean; partnerName?: string; pairNames?: string[]; createdAt: number; read: boolean;
 };
 export const joinPlan = httpsCallable<PlanScope, { joined: boolean }>(functions, 'joinPlan');
 export const getParticipation = httpsCallable<CycleScope & { includePairCount?: boolean }, Participation>(functions, 'getParticipation');
@@ -77,6 +77,7 @@ export const saveCycleCheckIn = httpsCallable<CycleScope & { activity?: Activity
 export const acknowledgeCycle = httpsCallable<CycleScope & { pairId: string; activity: Activity }, { acknowledged: boolean }>(functions, 'acknowledgeCycle');
 export const updateCallPlan = httpsCallable<CycleScope & { pairId: string; action: CallAction; startsAt?: number; revision: number }, CallPlan>(functions, 'updateCallPlan');
 export const pairingRoster = httpsCallable<PlanScope, RosterEntry[]>(functions, 'pairingRoster');
+export const announcePairings = httpsCallable<PlanScope, { sent: number }>(functions, 'announcePairings');
 export const reassignPair = httpsCallable<PlanScope & { first: string; second: string; firstPair: string | null; secondPair: string | null }, { assigned: boolean }>(functions, 'reassignPair');
 export const pairInbox = httpsCallable<void, PairNotice[]>(functions, 'pairInbox');
 export type NoticeAction = 'read' | 'unread' | 'delete';

@@ -25,6 +25,7 @@ The dedicated Firebase staging project is live. The maintainer verified real SMS
 
 ### Later features
 
+- In prayer partner management, administrators can notify assigned participants in a published plan. The in-app notice and enabled device alert include the partner's display name. Each pairing is announced once, including when the action is retried.
 - Add Google, Apple, and Microsoft sign-in and provider linking, with invitation enforcement during onboarding.
 - Verify installation and opt-in web push on the pilot iPhone and Android devices. SMS and email reminders follow separately from authentication texts and emails.
 - Add small group preferences for matching after confirming how the congregation wants to collect and use that information.

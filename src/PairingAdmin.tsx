@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { listPrograms, pairingRoster, reassignPair, type RosterEntry } from './firebase';
+import { announcePairings, listPrograms, pairingRoster, reassignPair, type RosterEntry } from './firebase';
 import { pairingMessages } from './pairing-messages';
 import { accountMessages } from './account-messages';
 import { programMessages } from './program-messages';
@@ -19,6 +19,7 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
   const [refresh, setRefresh] = useState(0);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [announced, setAnnounced] = useState<number>();
   const [status, setStatus] = useState<'assigned' | 'pairingChanged' | 'unavailable'>();
   const program = preferredSeason(programs, programId);
   const plan = program?.plans.find((item) => item.id === planId) ?? program?.plans[0];
@@ -47,6 +48,7 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
     setReview(false);
     setRoster(undefined);
     setStatus(undefined);
+    setAnnounced(undefined);
   }
 
   const a = roster?.find((item) => item.id === first);
@@ -85,6 +87,19 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
         <strong>{name(item)}</strong> · {groups[item.group]} · {item.partnerId ? `${t.pairedWith} ${name(byId.get(item.partnerId))}` : t.pending}
       </li>)}</ul>}
       {program.status === 'archived' && <p>{t.archivedRoster}</p>}
+      {program.status === 'published' && <div>
+        <p>{t.announceHelp}</p>
+        <button type="button" className="secondary" disabled={busy || !roster?.some((item) => item.pairId)} onClick={async () => {
+          setBusy(true);
+          setStatus(undefined);
+          setAnnounced(undefined);
+          try {
+            const { data } = await announcePairings({ programId: program.id, planId: plan.id });
+            setAnnounced(data.sent);
+          } catch { setStatus('unavailable'); } finally { setBusy(false); }
+        }}>{t.announce}</button>
+        {announced !== undefined && <p role="status">{t.announced(announced)}</p>}
+      </div>}
       {program.status === 'published' && roster && roster.length >= 2 && <>
         <p>{t.choosePair}</p>
         <div className="program-fields">

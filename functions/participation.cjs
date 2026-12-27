@@ -95,6 +95,13 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         }));
       });
       const enrollments = plans.length ? await db.getAll(...plans.map(({ ref }) => ref)) : [];
+      const partners = [...new Set(enrollments.flatMap((entry, index) => {
+        const enrollment = entry.data();
+        return plans[index].plan.start > today && activeEnrollment(enrollment, today) && enrollment?.partner
+          ? [enrollment.partner] : [];
+      }))];
+      const partnerProfiles = partners.length ? await db.getAll(...partners.map((id) => memberRef(id))) : [];
+      const names = new Map(partnerProfiles.map((profile) => [profile.id, profile.get('profile.displayName')]));
       return {
         today, programs, streak: await checkInStreak(db, plans, enrollments, today),
         plans: plans.map(({ program, plan, visible }, index) => {
@@ -103,6 +110,7 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
             programId: program.id, planId: plan.id, enrolled: Boolean(enrollment),
             open: planIsOpen(program, plan, today), visible,
             active: activeEnrollment(enrollment, today),
+            ...(plan.start > today && enrollment?.partner && { partnerName: names.get(enrollment.partner) ?? null }),
           };
         }),
       };
@@ -284,6 +292,36 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
         return { acknowledged: true };
       });
     }),
+    announcePairings: onCall(async (request) => {
+      await requireAdmin(request);
+      const scope = scopeFor(request.data);
+      const program = await scope.program.get();
+      const plan = program.get('plans')?.find((item) => item.id === scope.planId);
+      if (program.get('status') !== 'published' || !plan || plan.end < churchDay(Date.now())) fail('failed-precondition', 'invalid-plan');
+      const roster = await scope.enrollments.get();
+      let sent = 0;
+      for (const entry of roster.docs) {
+        const created = await db.runTransaction(async (transaction) => {
+          const person = (await transaction.get(entry.ref)).data();
+          if (!activeEnrollment(person, churchDay(Date.now())) || !person.pairId || !person.partner) return false;
+          const partnerRef = scope.enrollments.doc(person.partner);
+          const pairRef = scope.pairs.doc(person.pairId);
+          const noticeRef = inbox(entry.id).doc(`pair-announcement-${person.pairId}`);
+          const [partner, pair, notice, profile] = await transaction.getAll(partnerRef, pairRef, noticeRef, memberRef(person.partner));
+          const other = partner.data();
+          if (notice.exists || !activeEnrollment(other, churchDay(Date.now())) || other.partner !== entry.id ||
+            other.pairId !== person.pairId || pair.get('endedAt') || !pair.get('members')?.includes(entry.id) ||
+            !pair.get('members')?.includes(person.partner)) return false;
+          const name = profile.get('profile.displayName');
+          transaction.create(noticeRef, { kind: 'paired', programId: scope.programId, planId: scope.planId,
+            threadId: person.pairId, partnerName: typeof name === 'string' ? name.trim() : '',
+            createdAt: Date.now(), read: false });
+          return true;
+        });
+        if (created) sent++;
+      }
+      return { sent };
+    }),
     pairingRoster: onCall(async (request) => {
       await requireAdmin(request);
       const scope = scopeFor(request.data);
@@ -332,7 +370,20 @@ module.exports = function participationEndpoints(db, organization, requireAdmin,
     pairInbox: onCall(async (request) => {
       const { uid } = await participant(request);
       const results = await recentInbox(organization, uid);
-      return results.map((item) => ({ ...item.data(), id: item.id }));
+      return Promise.all(results.map(async (item) => {
+        const notice = { ...item.data(), id: item.id };
+        const match = /^partner-announcement-20261227-([A-Za-z0-9_-]+)$/.exec(item.id);
+        if (!match || notice.kind !== 'paired' || notice.programId !== 'ephesians-2027' || notice.planId !== 'ephesians-2027-plan-1') return notice;
+        const pair = await organization.collection('programs').doc(notice.programId)
+          .collection('participation').doc(notice.planId).collection('pairs').doc(match[1]).get();
+        const members = pair.get('members');
+        if (!Array.isArray(members) || members.length !== 2 || !members.includes(uid)) return notice;
+        const partner = members.find((member) => member !== uid);
+        if (typeof partner !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(partner)) return notice;
+        const profile = await memberRef(partner).get();
+        const name = profile.get('profile.displayName');
+        return typeof name === 'string' && name.trim() ? { ...notice, partnerName: name.trim() } : notice;
+      }));
     }),
     readPairNotice: onCall(async (request) => {
       const { uid } = await participant(request);
