@@ -11,6 +11,7 @@ const { recentInbox } = require('./inbox.cjs');
 const subjects = {
   'partner-check-in': { en: 'Check-in update', 'zh-CN': '打卡更新' },
   'partner-message': { en: 'New private message', 'zh-CN': '新的私聊消息' },
+  paired: { en: 'Your prayer partner', 'zh-CN': '你的祷伴' },
   'call-proposed': { en: 'Call time proposed', 'zh-CN': '有新的通话时间提议' },
   'cycle-started': { en: 'A new cycle has started', 'zh-CN': '新打卡周期已开始' },
   'plan-started': { en: 'Your plan has started', 'zh-CN': '你的计划已开始' },
@@ -80,7 +81,9 @@ module.exports = function pushEndpoints(db, organization, verifiedUser, memberRe
         });
       const results = await Promise.all(targets.docs.map(async (target) => {
         const { token, locale } = target.data();
-        const body = notice.kind === 'plan-started' ? planStartBodies[notice.partnerAssigned ? 'paired' : 'pending'][locale] : bodies[locale];
+        const body = notice.kind === 'paired' && notice.partnerName
+          ? (locale === 'en' ? `Your prayer partner is ${notice.partnerName}.` : `你的祷伴是${notice.partnerName}。`)
+          : notice.kind === 'plan-started' ? planStartBodies[notice.partnerAssigned ? 'paired' : 'pending'][locale] : bodies[locale];
         try {
           await getMessaging().send({
             token,

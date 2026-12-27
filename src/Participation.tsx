@@ -100,7 +100,7 @@ export function PairInbox({ locale, catalog, target, onOpen }: {
       const opensCycle = notice.kind === 'cycle-started' || notice.kind === 'plan-started' || notice.kind === 'first-pair-completed';
       let label: string;
       switch (notice.kind) {
-        case 'paired': label = t.pairedNotice; break;
+        case 'paired': label = notice.partnerName ? t.pairedWithName(notice.partnerName) : t.pairedNotice; break;
         case 'pending': label = t.pendingNotice; break;
         case 'partner-message': label = chat.notice; break;
         case 'partner-check-in': label = t.completedNotice; break;

@@ -332,6 +332,11 @@ async function checkParticipation(admin, adminOnly) {
       [[false, false, true], [false, false, true], [false, false, true], [false, false, false]]);
     assert.deepEqual(visible.filter((item) => item.visible).map((item) => item.planId), [planId, secondPlan]);
     assert.equal((await join(a, { ...scope, planId: 'future-plan' })).result?.joined, true);
+    assert.equal((await join(b, { ...scope, planId: 'future-plan' })).result?.joined, true);
+    const futureScope = { ...scope, planId: 'future-plan' };
+    assert.equal((await home(a)).find((item) => item.planId === 'future-plan').partnerName, undefined);
+    assert.equal((await call('reassignPair', { ...futureScope, first: a.uid, second: b.uid, firstPair: null, secondPair: null }, admin.token)).result?.assigned, true);
+    assert.equal((await home(a)).find((item) => item.planId === 'future-plan').partnerName, 'Test Person 2');
     assert.equal((await join(a, { ...scope, planId: 'past-plan' })).error?.message, 'plan-not-open');
     assert.equal((await call('participantHome', {}, adminOnly.token)).error?.message, 'participant-required');
     assert.equal((await call('joinPlan', scope, adminOnly.token)).error?.message, 'participant-required');
@@ -490,6 +495,11 @@ async function checkParticipation(admin, adminOnly) {
     assert.equal((await changeNotice('delete')).result?.changed, true);
     assert.equal((await notices(a)).some((item) => item.id === inboxId), false);
     assert.equal((await changeNotice('unread')).result?.changed, false);
+    assert.equal((await call('announcePairings', scope, a.token)).error?.message, 'admin-required');
+    const announced = await call('announcePairings', scope, admin.token);
+    assert.equal(announced.result?.sent, 2);
+    assert.equal((await call('announcePairings', scope, admin.token)).result?.sent, 0);
+    assert.equal((await notices(a)).find((item) => item.id.startsWith('pair-announcement-'))?.partnerName, 'Test Person 3');
     const elsewhere = { ...scope, planId: secondPlan, cycleId: 'another-cycle' };
     assert.equal((await get(a.token, elsewhere)).enrolled, false);
     assert.equal((await join(a, elsewhere)).result?.joined, true);

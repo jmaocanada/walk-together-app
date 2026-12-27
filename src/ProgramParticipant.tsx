@@ -161,9 +161,9 @@ export function ProgramParticipant({ locale, earlierCheckIn, history, onHome, in
       {upcoming.length > 0 && <section>
         {current.length > 0 && <h2 className="home-section-heading">{t.upcoming}</h2>}
         <div className="participant-home-grid">
-          {upcoming.map(({ program, plan, scope }) => <article key={planKey(scope)} className="card account-panel home-plan">
+          {upcoming.map(({ program, plan, scope, membership }) => <article key={planKey(scope)} className="card account-panel home-plan">
             <div><small>{program.title[locale]}</small><h2>{plan.title[locale]}</h2><p>{cycleDates(locale, plan.start, plan.end)}</p></div>
-            <p>{t.upcomingEnrolled}</p>
+            {membership.partnerName ? <p><strong>{pairingMessages[locale].partnerName}</strong> · {membership.partnerName}</p> : <p>{t.upcomingEnrolled}</p>}
           </article>)}
         </div>
       </section>}
