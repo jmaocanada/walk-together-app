@@ -7,6 +7,8 @@ import { participantMessages } from './participant-messages';
 import { programMessages } from './program-messages';
 import { cycleDates, type Cycle, type Program, type ProgramPlan } from './programs';
 import type { Locale } from './plan';
+import { displayReference } from '../functions/scripture.mjs';
+import { ScriptureText } from './ScriptureText';
 
 export type CycleDestination = 'cycle' | 'own' | 'review';
 
@@ -59,6 +61,7 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen, 
   const needsReview = !state?.archived && pendingReview > 0;
   const needsShare = Boolean(state?.partner && !state.archived && done.length && !own?.shared);
   const showChecklist = Boolean(state?.enrolled && !state.archived && ownConfirmed.length < activities.length);
+  const nextCycle = plan.cycles.find((item) => item.start > cycle.end);
 
   async function check(activity: Activity, checked: boolean) {
     if (!state || mutation.current.busy) return;
@@ -114,5 +117,14 @@ export function CurrentCycleCard({ program, plan, cycle, locale, prior, onOpen, 
       </section>
     </> : <p role="status">{t.refreshing}</p>}
     <button type="button" className="secondary" onClick={() => onOpen('cycle')}>{t.open}</button>
+    {nextCycle && <section className="next-cycle-scripture">
+      <h3>{t.nextScripture}</h3>
+      <p>{cycleDates(locale, nextCycle.start, nextCycle.end)}</p>
+      <p>{nextCycle.references.map((reference) => displayReference(reference, locale)).join('; ')}</p>
+      <details>
+        <summary>{t.readNextScripture}</summary>
+        <ScriptureText scope={{ programId, planId, cycleId: nextCycle.id }} references={nextCycle.references} locale={locale} />
+      </details>
+    </section>}
   </article>;
 }
