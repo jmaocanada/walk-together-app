@@ -56,6 +56,7 @@ Edit individual cycle passages and dates as needed. **Save draft** keeps the sch
 The current profile only records the Brothers or Sisters pairing group. Matching prefers someone the participant has not been paired with earlier in the season. Matching across small groups can be added once that information is collected. No contact details or prayer requests appear in the partner view or notifications.
 
 Check off your activities on the current-cycle card. Open the top-right **Menu** for **Past cycles**, your profile, invitation redemption, or the terms. Your active role appears above the overview. Accounts with both roles can switch using the compact role links.
+The current-cycle card also shows the next cycle's dates and references when another cycle is scheduled in the same plan. Expand **Read Scripture** to view the next passage and select a translation.
 
 ### Review completion reports and read Scripture text
 

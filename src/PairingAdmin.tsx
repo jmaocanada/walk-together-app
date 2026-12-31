@@ -65,6 +65,20 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
     return (duplicateNames.get(item.displayName) ?? 0) > 1 ? `${item.displayName} (${item.code})` : item.displayName;
   }
   const sortedRoster = [...(roster ?? [])].sort((left, right) => name(left).localeCompare(name(right), locale));
+  const pairedIds = new Set<string>();
+  const rows: Array<{ first: RosterEntry; second?: RosterEntry }> = [];
+  const waiting: RosterEntry[] = [];
+  for (const item of sortedRoster) {
+    if (pairedIds.has(item.id)) continue;
+    const partner = item.partnerId ? byId.get(item.partnerId) : undefined;
+    if (partner && partner.partnerId === item.id && partner.pairId === item.pairId && item.pairId) {
+      rows.push({ first: item, second: partner });
+      pairedIds.add(item.id);
+      pairedIds.add(partner.id);
+    } else {
+      waiting.push(item);
+    }
+  }
   const displaced = [a?.partnerId, b?.partnerId].filter((id): id is string => Boolean(id && id !== a?.id && id !== b?.id));
   const options = (items: RosterEntry[]) => items.map((item) => <option key={item.id} value={item.id}>{name(item)} · {groups[item.group]}</option>);
 
@@ -83,9 +97,19 @@ export function PairingAdmin({ locale }: { locale: Locale }) {
         </select></label>
       </div>
       {roster?.length === 0 && <p>{t.noEnrollment}</p>}
-      {sortedRoster.length > 0 && <ul>{sortedRoster.map((item) => <li key={item.id}>
-        <strong>{name(item)}</strong> · {groups[item.group]} · {item.partnerId ? `${t.pairedWith} ${name(byId.get(item.partnerId))}` : t.pending}
-      </li>)}</ul>}
+      {rows.length > 0 && <div className="pairing-roster">
+        <h3>{t.paired}</h3>
+        <ul>{rows.map(({ first: person, second: partner }) => <li key={person.id}>
+          <span>{name(person)} <small>{groups[person.group]}</small></span>
+          <span>{name(partner)} <small>{partner && groups[partner.group]}</small></span>
+        </li>)}</ul>
+      </div>}
+      {waiting.length > 0 && <div className="pairing-roster">
+        <h3>{t.pending}</h3>
+        <ul>{waiting.map((item) => <li key={item.id}><span>{name(item)} <small>{groups[item.group]}</small></span>
+          <span>{item.partnerId ? `${t.pairedWith} ${name(byId.get(item.partnerId))}` : t.pending}</span>
+        </li>)}</ul>
+      </div>}
       {program.status === 'archived' && <p>{t.archivedRoster}</p>}
       {program.status === 'published' && <div>
         <p>{t.announceHelp}</p>
